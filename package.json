@@ -23,7 +23,8 @@
     "server": "npm run build:server && node build/server.cjs",
     "start": "node build/server.cjs",
     "build:all": "npm run build-nolog && npm run build:server",
-    "typecheck": "tsc --noEmit -p . && tsc --noEmit -p server"
+    "typecheck": "tsc --noEmit -p . && tsc --noEmit -p server",
+    "lan": "npm run build:all && npm start"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

@@ -7,6 +7,7 @@
  */
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { networkInterfaces } from 'node:os';
 import { extname, join, normalize, resolve } from 'node:path';
 import { WebSocket, WebSocketServer } from 'ws';
 import { STEP_MS } from '../src/shared/constants';
@@ -102,4 +103,13 @@ function loop() {
 }
 loop();
 
-http.listen(PORT, () => console.log(`Void Dash server on :${PORT} (static: ${STATIC_DIR})`));
+http.listen(PORT, () => {
+    console.log(`Void Dash server on port ${PORT} (static: ${STATIC_DIR})`);
+    if (!existsSync(join(STATIC_DIR, 'index.html'))) { console.log('No client build found: run "npm run build-nolog" first.'); return; }
+    console.log(`  This computer:        http://localhost:${PORT}`);
+    for (const list of Object.values(networkInterfaces())) {
+        for (const a of list ?? []) {
+            if (a.family === 'IPv4' && !a.internal) console.log(`  Same Wi-Fi / network: http://${a.address}:${PORT}`);
+        }
+    }
+});

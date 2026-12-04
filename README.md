@@ -97,6 +97,17 @@ hitbox stays 22x36 regardless of the art.
 - Other runners and the camera are drawn ~110 ms in the past, interpolated between snapshots, so they move smoothly.
 - If someone disconnects mid-race, their runner stops and is soon left behind.
 
+## Playing online without hosting
+
+**Same Wi-Fi:** on one computer run `npm run lan`. It builds the game, starts the server and
+prints addresses like `http://192.168.x.x:8787`. Everyone opens that address in a browser.
+The first time, Windows asks whether to allow Node.js on the network: allow it on private networks.
+
+**Different networks:** run `npm run lan`, then in a second terminal
+`cloudflared tunnel --url http://localhost:8787` (free, no account needed; install with
+`winget install Cloudflare.cloudflared`). It prints a `https://....trycloudflare.com` link to share.
+The link stops working when you close that terminal.
+
 ## Hosting (free)
 
 **Recommended: one Render web service** (client + server together, `render.yaml` included):
