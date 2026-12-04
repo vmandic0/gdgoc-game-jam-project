@@ -5,24 +5,24 @@ export const TICK_RATE = 60;
 export const DT = 1 / TICK_RATE;
 export const STEP_MS = 1000 / TICK_RATE;
 
-/** Visible world area (= canvas size, no zoom). */
+/** Visible world area. 16:9 so it fills most screens when scaled up to fullscreen. */
 export const VIEW_W = 1280;
-export const VIEW_H = 800;
+export const VIEW_H = 720;
 
 export const TILE = 32;
 
 export const PLAYER_W = 22;
 export const PLAYER_H = 36;
 
-// --- Horizontal movement (all scaled by the race speed multiplier) ---
-export const RUN_SPEED = 250;          // px/s
-export const SPRINT_SPEED = 400;       // px/s while holding sprint
+// --- Horizontal movement ---
+export const RUN_SPEED = 300;          // px/s
+export const SPRINT_SPEED = 470;       // px/s while holding sprint
 export const GROUND_ACCEL = 2600;      // px/s^2
 export const AIR_ACCEL = 1700;
 export const GROUND_FRICTION = 3000;   // slowdown with no input
 export const AIR_FRICTION = 500;
 
-// --- Vertical movement (NOT scaled, so every level stays reachable) ---
+// --- Vertical movement ---
 export const GRAVITY = 2000;
 export const JUMP_VELOCITY = 760;      // ~4.5 tiles high
 export const DOUBLE_JUMP_VELOCITY = 650;
@@ -38,10 +38,6 @@ export const WALL_JUMP_VX = 330;       // push away from the wall
 export const WALL_JUMP_VY = 720;
 export const WALL_JUMP_LOCK_TICKS = 8; // briefly forces you away from the wall
 export const WALL_COYOTE_TICKS = 5;
-
-// --- Race speed ramp: 1.0x at GO, 2.0x after 30 s, capped at 2.2x ---
-export const SPEED_RAMP_SECONDS = 30;
-export const MAX_SPEED_MULT = 2.2;
 
 // --- Camera ---
 export const CAMERA_LERP = 0.12;

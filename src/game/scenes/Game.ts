@@ -6,12 +6,11 @@ import { generateLevel, Level, tileAt, TILE_SOLID, TILE_SPIKE } from '../../shar
 import { createMatch, GameEvent, MatchState, stepMatch } from '../../shared/sim';
 import { InputSource, KeyboardInput, P1_KEYS, P2_KEYS } from '../input';
 import {
-    FONT, FRAME_DIRT_ALT, FRAME_SPIKE, MASK_DOWN, MASK_LEFT, MASK_RIGHT, MASK_UP, PALETTE, PLAYER_COLORS,
+    FONT, FRAME_BRICK, FRAME_SPIKE, MASK_DOWN, MASK_LEFT, MASK_RIGHT, MASK_UP, PLAYER_COLORS, SKY,
 } from '../textures';
 import type { GameOverData } from './GameOver';
 
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
-const SHADOW_OFFSET = 10;
 
 export class Game extends Scene
 {
@@ -22,16 +21,14 @@ export class Game extends Scene
     private prev: { x: number; y: number }[] = [];
     private prevCam = { x: 0, y: 0 };
     private endScheduled = false;
-    private lastSpeedStep = 0;
 
     private runners: GameObjects.Image[] = [];
     private tags: GameObjects.Text[] = [];
     private boxes: GameObjects.Image[] = [];
-    private trees: GameObjects.TileSprite;
-    private canopy: GameObjects.TileSprite;
+    private hills: GameObjects.TileSprite;
+    private clouds: GameObjects.TileSprite;
     private countdownText: GameObjects.Text;
     private bannerText: GameObjects.Text;
-    private speedText: GameObjects.Text;
     private progressMarkers: GameObjects.Image[] = [];
     private itemSlots: GameObjects.Image[] = [];
     private danger: GameObjects.Rectangle[] = [];
@@ -48,7 +45,6 @@ export class Game extends Scene
         this.state = createMatch(this.level);
         this.acc = 0;
         this.endScheduled = false;
-        this.lastSpeedStep = 0;
         this.snapshot();
 
         this.inputs.forEach(i => i.destroy?.());
@@ -65,33 +61,27 @@ export class Game extends Scene
     {
         const L = this.level;
 
-        // Sky gradient + parallax forest, fixed to the screen
-        this.add.graphics().setScrollFactor(0)
-            .fillGradientStyle(PALETTE.skyTop, PALETTE.skyTop, PALETTE.skyBottom, PALETTE.skyBottom, 1)
-            .fillRect(0, 0, VIEW_W, VIEW_H);
-        this.trees = this.add.tileSprite(0, 0, VIEW_W, VIEW_H, 'trees').setOrigin(0).setScrollFactor(0);
-        this.canopy = this.add.tileSprite(0, 0, VIEW_W, VIEW_H, 'canopy').setOrigin(0).setScrollFactor(0);
+        // Sky with parallax clouds and hills, fixed to the screen
+        this.cameras.main.setBackgroundColor(SKY);
+        this.clouds = this.add.tileSprite(0, 0, VIEW_W, VIEW_H, 'clouds').setOrigin(0).setScrollFactor(0);
+        this.hills = this.add.tileSprite(0, VIEW_H - 260, VIEW_W, 260, 'hills').setOrigin(0).setScrollFactor(0);
 
-        // Terrain: a hard drop-shadow copy, then the terrain itself
+        // Terrain
         const data: number[][] = [];
         for (let r = 0; r < L.rows; r++) {
             const row: number[] = [];
             for (let c = 0; c < L.cols; c++) row.push(this.frameFor(c, r));
             data.push(row);
         }
-        const layer = (offset: number) => {
-            const map = this.make.tilemap({ data, tileWidth: TILE, tileHeight: TILE });
-            return map.createLayer(0, map.addTilesetImage('tiles')!, offset, offset) as Phaser.Tilemaps.TilemapLayer;
-        };
-        layer(SHADOW_OFFSET).setTint(0x000000).setAlpha(0.28);
-        layer(0);
+        const map = this.make.tilemap({ data, tileWidth: TILE, tileHeight: TILE });
+        map.createLayer(0, map.addTilesetImage('tiles')!, 0, 0);
 
         // Finish gate
         const f = L.finish;
         this.add.tileSprite(f.x, f.y, 16, f.h, 'checker').setOrigin(0).setAlpha(0.9);
         this.add.tileSprite(f.x + f.w - 16, f.y, 16, f.h, 'checker').setOrigin(0).setAlpha(0.9);
         this.add.text(f.x + f.w / 2, f.y + 20, 'FINISH', {
-            fontFamily: FONT, fontSize: 20, color: '#f8f0e0', stroke: '#1a1420', strokeThickness: 6,
+            fontFamily: FONT, fontSize: 20, color: '#fcfcfc', stroke: '#000000', strokeThickness: 6,
         }).setOrigin(0.5, 0);
 
         this.boxes = L.boxes.map(b => {
@@ -104,20 +94,8 @@ export class Game extends Scene
         this.runners = [1, 0].map(i => this.add.image(0, 0, `p${i}_idle`).setOrigin(0.5, 1)).reverse();
         this.tags = PLAYER_NAMES.map((name, i) => this.add.text(0, 0, name.toUpperCase(), {
             fontFamily: FONT, fontSize: 10, color: hex(PLAYER_COLORS[i].main),
-            stroke: '#1a1420', strokeThickness: 4,
+            stroke: '#000000', strokeThickness: 4,
         }).setOrigin(0.5, 1));
-
-        // Drifting leaves in front of everything (screen space)
-        for (let k = 0; k < 14; k++) {
-            const leaf = this.add.image(Math.random() * VIEW_W, Math.random() * VIEW_H, 'leaf')
-                .setScrollFactor(0).setAlpha(0.7).setRotation(Math.random() * 6);
-            this.tweens.add({
-                targets: leaf, x: `-=${200 + Math.random() * 300}`, y: `+=${300 + Math.random() * 300}`,
-                rotation: `+=${4 + Math.random() * 4}`, duration: 6000 + Math.random() * 6000,
-                repeat: -1, delay: Math.random() * -6000,
-                onRepeat: () => leaf.setPosition(Math.random() * VIEW_W + 200, -20),
-            });
-        }
     }
 
     /** Auto-tiling: which sides of a solid tile face open air. */
@@ -130,28 +108,25 @@ export class Game extends Scene
         const open = (dc: number, dr: number) => tileAt(L, c + dc, r + dr) !== TILE_SOLID;
         const mask = (open(0, -1) ? MASK_UP : 0) | (open(1, 0) ? MASK_RIGHT : 0)
             | (open(0, 1) ? MASK_DOWN : 0) | (open(-1, 0) ? MASK_LEFT : 0);
-        if (mask === 0 && hash(c * 7919 + r * 104729) % 6 === 0) return FRAME_DIRT_ALT;
+        // Ceilings (open below, solid above) sometimes read as brick rows
+        if ((mask & MASK_DOWN) && !(mask & MASK_UP) && hash(c * 7919 + r * 104729) % 3 === 0) return FRAME_BRICK;
         return mask;
     }
 
     private buildHud ()
     {
         const barX = VIEW_W / 2 - 300;
-        this.add.rectangle(barX, 24, 600, 8, 0x1a1420, 0.6).setOrigin(0, 0.5).setScrollFactor(0);
+        this.add.rectangle(barX, 24, 600, 8, 0x000000, 0.5).setOrigin(0, 0.5).setScrollFactor(0);
         this.add.image(barX + 606, 24, 'checker').setScrollFactor(0);
         this.progressMarkers = [1, 0].map(i =>
             this.add.image(barX, 24, `p${i}_idle`).setScale(0.6).setScrollFactor(0)).reverse();
 
-        this.speedText = this.add.text(VIEW_W / 2, 46, '', {
-            fontFamily: FONT, fontSize: 14, color: '#f8f0e0', stroke: '#1a1420', strokeThickness: 5,
-        }).setOrigin(0.5, 0).setScrollFactor(0);
-
         this.itemSlots = [0, 1].map(i => {
             const x = i === 0 ? 44 : VIEW_W - 44;
-            this.add.rectangle(x, 44, 44, 44, 0x1a1420, 0.5)
+            this.add.rectangle(x, 44, 44, 44, 0x000000, 0.45)
                 .setStrokeStyle(4, PLAYER_COLORS[i].main).setScrollFactor(0);
             this.add.text(x, 74, i === 0 ? 'S' : 'DOWN', {
-                fontFamily: FONT, fontSize: 10, color: '#f8f0e0', stroke: '#1a1420', strokeThickness: 4,
+                fontFamily: FONT, fontSize: 10, color: '#fcfcfc', stroke: '#000000', strokeThickness: 4,
             }).setOrigin(0.5, 0).setScrollFactor(0);
             return this.add.image(x, 44, 'box').setScrollFactor(0).setVisible(false);
         });
@@ -167,11 +142,11 @@ export class Game extends Scene
         this.danger.forEach(d => d.setScrollFactor(0));
 
         this.countdownText = this.add.text(VIEW_W / 2, VIEW_H / 2 - 120, '', {
-            fontFamily: FONT, fontSize: 96, color: '#f8f0e0', stroke: '#1a1420', strokeThickness: 12,
+            fontFamily: FONT, fontSize: 96, color: '#fcfcfc', stroke: '#000000', strokeThickness: 12,
         }).setOrigin(0.5).setScrollFactor(0);
 
         this.bannerText = this.add.text(VIEW_W / 2, VIEW_H / 2 - 120, '', {
-            fontFamily: FONT, fontSize: 48, color: '#f8f0e0', stroke: '#1a1420', strokeThickness: 10,
+            fontFamily: FONT, fontSize: 48, color: '#fcfcfc', stroke: '#000000', strokeThickness: 10,
             align: 'center',
         }).setOrigin(0.5).setScrollFactor(0);
     }
@@ -226,6 +201,20 @@ export class Game extends Scene
 
     private afterimages ()
     {
+        // Wall slide: sparks and dust scrape off where hands and feet touch the wall
+        this.state.players.forEach(p => {
+            if (!p.alive || p.wallDir === 0 || p.vy <= 0 || this.state.tick % 2) return;
+            const wx = p.wallDir > 0 ? p.x + PLAYER_W + 1 : p.x - 1;
+            for (const yy of [p.y + 8, p.y + PLAYER_H - 4]) {
+                const spark = this.add.image(wx, yy, 'spark').setTint(Math.random() < 0.5 ? 0xffd060 : 0xfcfcfc);
+                this.tweens.add({
+                    targets: spark, x: wx - p.wallDir * (8 + Math.random() * 14), y: yy - 10 - Math.random() * 16,
+                    alpha: 0, duration: 260, onComplete: () => spark.destroy(),
+                });
+            }
+            if (this.state.tick % 6 === 0) this.puff(wx, p.y + PLAYER_H - 6, 1, 16, 12);
+        });
+
         // Sprinting leaves a short trail of fading copies
         if (this.state.tick % 3) return;
         this.state.players.forEach((p, i) => {
@@ -285,21 +274,11 @@ export class Game extends Scene
         const cam = this.cameras.main;
         cam.scrollX = Math.round(camX - VIEW_W / 2);
         cam.scrollY = Math.round(camY - VIEW_H / 2);
-        this.trees.tilePositionX = cam.scrollX * 0.2;
-        this.trees.tilePositionY = cam.scrollY * 0.05;
-        this.canopy.tilePositionX = cam.scrollX * 0.35;
-        this.canopy.tilePositionY = cam.scrollY * 0.35;
+        this.hills.tilePositionX = cam.scrollX * 0.3;
+        this.clouds.tilePositionX = cam.scrollX * 0.1 + s.tick * 0.15;
+        this.clouds.tilePositionY = cam.scrollY * 0.1;
 
         if (s.phase === 'countdown') this.countdownText.setText(String(Math.ceil(s.countdown / TICK_RATE)));
-
-        // Speed readout; pulses each time it ticks up by 0.1x
-        const step = Math.floor(s.speedMult * 10);
-        this.speedText.setText(`SPEED ${s.speedMult.toFixed(1)}x`);
-        this.speedText.setColor(s.speedMult > 1.8 ? '#ff4a5a' : s.speedMult > 1.4 ? '#ffd060' : '#f8f0e0');
-        if (step !== this.lastSpeedStep) {
-            if (this.lastSpeedStep !== 0) this.tweens.add({ targets: this.speedText, scale: 1.35, duration: 120, yoyo: true });
-            this.lastSpeedStep = step;
-        }
 
         const dangers = [0, 0, 0, 0]; // left, right, top, bottom
         s.players.forEach((p, i) => {
@@ -310,15 +289,17 @@ export class Game extends Scene
 
             const speed = Math.abs(p.vx);
             const animRate = Math.max(3, Math.round(9 - speed / 80));
-            const frame = p.wallDir !== 0 ? 'jump'
+            const frame = p.wallDir !== 0 ? 'wall'
                 : !p.onGround ? 'jump'
                 : speed < 20 ? 'idle'
                 : (Math.floor(s.tick / animRate) % 2 ? 'run1' : 'run0');
             const runner = this.runners[i];
             runner.setTexture(`p${i}_${frame}`);
-            // Face the direction of travel; on a wall, face away from it (ready to kick off)
-            runner.setFlipX(p.wallDir !== 0 ? p.wallDir > 0 : p.facing < 0);
+            // Face the direction of travel; on a wall, the slide pose presses against it
+            runner.setFlipX(p.wallDir !== 0 ? p.wallDir < 0 : p.facing < 0);
             runner.setPosition(Math.round(x + PLAYER_W / 2), Math.round(y + PLAYER_H));
+            // Wobble slightly while sliding so it reads clearly at speed
+            runner.setAngle(p.wallDir !== 0 && p.vy > 0 ? Math.sin(s.tick * 0.9) * 2 * p.wallDir : 0);
             runner.setVisible(p.alive);
             this.tags[i].setPosition(Math.round(x + PLAYER_W / 2), Math.round(y - 6)).setVisible(p.alive);
 

@@ -19,7 +19,7 @@ export class GameOver extends Scene
             : '#ffffff';
         const title = data.winner >= 0 ? `${PLAYER_NAMES[data.winner].toUpperCase()} WINS!` : 'DRAW!';
 
-        this.cameras.main.setBackgroundColor(0x1a1420);
+        this.cameras.main.setBackgroundColor(0x000000);
         if (data.winner >= 0) this.add.image(cx, 240, `p${data.winner}_jump`).setScale(4);
 
         this.add.text(cx, 400, title, {

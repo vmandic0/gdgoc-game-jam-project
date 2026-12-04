@@ -301,7 +301,7 @@ function weighted(rng: Rng, items: [string, number][]): string[] {
 }
 
 /** Pure function of the seed, so server and clients agree on the layout. */
-export function generateLevel(seed: number, targetNodes = 650): Level {
+export function generateLevel(seed: number, targetNodes = 480): Level {
     for (let attempt = 0; attempt < 50; attempt++) {
         const cv = tryGenerate(createRng(seed * 31 + attempt * 7919), targetNodes);
         if (cv) return finalize(cv, seed);

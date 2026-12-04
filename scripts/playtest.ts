@@ -5,7 +5,7 @@
  * along the racing line. Run with: npm run playtest [-- seeds]
  */
 import { generateLevel, Level, tileAt, TILE_AIR, TILE_SPIKE } from '../src/shared/level';
-import { Body, Input, newBody, speedMultAt, stepBody, updateProgress } from '../src/shared/sim';
+import { Body, Input, newBody, stepBody, updateProgress } from '../src/shared/sim';
 import { PLAYER_H, PLAYER_W, TILE } from '../src/shared/constants';
 
 const DECISION_TICKS = 4;
@@ -60,7 +60,7 @@ function solve(level: Level, budget = 400_000): { ok: boolean; best: Node; expan
             let tick = n.tick, dead = false;
             for (let t = 0; t < DECISION_TICKS; t++) {
                 tick++;
-                if (stepBody(level, b, input, speedMultAt(tick)).spiked) { dead = true; break; }
+                if (stepBody(level, b, input).spiked) { dead = true; break; }
             }
             if (dead) continue;
             updateProgress(level, b);

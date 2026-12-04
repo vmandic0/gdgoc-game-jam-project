@@ -1,12 +1,12 @@
 # Void Dash
 
-A 2-player platformer race built with Phaser 4 + Vite + TypeScript. Movement-focused, inspired by
-Dustforce: the world is solid dirt with one winding pathway carved through it, going left, right,
-up and down.
+A 2-player platformer race built with Phaser 4 + Vite + TypeScript, with an original retro
+8-bit look. Movement-focused: the world is solid ground with one winding pathway carved through it,
+going left, right, up and down. Runs fullscreen in the browser (press F, or it goes fullscreen when
+a race starts).
 
 - **Full control:** run left/right, sprint, jump, double jump, wall slide (stick to a wall and slide
-  down slowly) and wall jump (kick off a wall).
-- **Speed ramps up:** 1.0x at GO, 2.0x after 30 seconds (max 2.2x).
+  down slowly, with its own pose plus sparks) and wall jump (kick off a wall).
 - **The camera follows the leader** (whoever is furthest along the route). Get a screen ahead and
   your rival is out. The screen edge glows red when you're about to fall off it.
 - **Spike pits** in corridors. Touch the spikes and you lose.
@@ -33,7 +33,8 @@ npm run playtest      # solver proves 50 generated courses can be finished (pass
 | `scripts/playtest.ts` | Search-based solver that plays the real physics to prove courses are finishable. |
 | `src/game/scenes/Game.ts` | Renderer: steps the sim at a fixed rate, interpolates, draws terrain/HUD/effects. |
 | `src/game/input.ts` | `InputSource` interface; `KeyboardInput` (uses key codes, so Left/Right Shift differ). |
-| `src/game/textures.ts` | Generated art: autotiled terrain, spikes, runners, background. |
+| `src/game/textures.ts` | Generated original retro art: autotiled blocks, bricks, spikes, runners (incl. wall-slide pose), hills, clouds. |
+| `src/game/fullscreen.ts` | Fullscreen helpers (F key / on race start). |
 
 ## How courses are made
 

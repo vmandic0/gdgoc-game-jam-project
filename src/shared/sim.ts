@@ -2,8 +2,8 @@ import {
     AIR_ACCEL, AIR_FRICTION, AIR_JUMPS, BOX_SIZE, CAMERA_LERP, CAMERA_LOOKAHEAD_NODES,
     CAMERA_LOOKAHEAD_WEIGHT, COUNTDOWN_TICKS, COYOTE_TICKS, DOUBLE_JUMP_VELOCITY, DT, GRAVITY,
     GROUND_ACCEL, GROUND_FRICTION, JUMP_BUFFER_TICKS, JUMP_CUT, JUMP_VELOCITY, MAX_FALL_SPEED,
-    MAX_SPEED_MULT, OFFSCREEN_MARGIN, PLAYER_H, PLAYER_NAMES, PLAYER_W, RUN_SPEED, SPEED_RAMP_SECONDS,
-    SPRINT_SPEED, TICK_RATE, TILE, VIEW_H, VIEW_W, WALL_COYOTE_TICKS, WALL_JUMP_LOCK_TICKS,
+    OFFSCREEN_MARGIN, PLAYER_H, PLAYER_NAMES, PLAYER_W, RUN_SPEED,
+    SPRINT_SPEED, TILE, VIEW_H, VIEW_W, WALL_COYOTE_TICKS, WALL_JUMP_LOCK_TICKS,
     WALL_JUMP_VX, WALL_JUMP_VY, WALL_SLIDE_SPEED,
 } from './constants';
 import { Level, tileAt, TILE_SOLID, TILE_SPIKE } from './level';
@@ -64,21 +64,15 @@ export type Phase = 'countdown' | 'running' | 'over';
 
 export interface MatchState {
     tick: number;
-    runTicks: number;
     phase: Phase;
     countdown: number;
     camX: number; camY: number;  // camera centre
-    speedMult: number;
     leader: number;
     players: PlayerState[];
     boxTaken: boolean[];
     winner: number | null;       // player index, -1 for draw, null while running
     endReason: string;
     events: GameEvent[];
-}
-
-export function speedMultAt(runTicks: number) {
-    return Math.min(MAX_SPEED_MULT, 1 + runTicks / TICK_RATE / SPEED_RAMP_SECONDS);
 }
 
 export function newBody(x: number, y: number): Body {
@@ -96,8 +90,8 @@ export function createMatch(level: Level): MatchState {
     }));
     const c = centre(players[0]);
     return {
-        tick: 0, runTicks: 0, phase: 'countdown', countdown: COUNTDOWN_TICKS,
-        camX: c.x, camY: c.y, speedMult: 1, leader: 0,
+        tick: 0, phase: 'countdown', countdown: COUNTDOWN_TICKS,
+        camX: c.x, camY: c.y, leader: 0,
         players, boxTaken: level.boxes.map(() => false),
         winner: null, endReason: '', events: [],
     };
@@ -116,9 +110,6 @@ export function stepMatch(s: MatchState, level: Level, inputs: Input[]): void {
         return;
     }
 
-    s.runTicks++;
-    s.speedMult = speedMultAt(s.runTicks);
-
     // 1. Items
     s.players.forEach((p, i) => {
         const pressed = inputs[i].item && !p.prevItem;
@@ -131,7 +122,7 @@ export function stepMatch(s: MatchState, level: Level, inputs: Input[]): void {
     s.players.forEach((p, i) => {
         if (!p.alive || p.finished) return;
         p.sprinting = inputs[i].sprint;
-        const r = stepBody(level, p, inputs[i], s.speedMult);
+        const r = stepBody(level, p, inputs[i]);
         if (r.jump) s.events.push({ type: 'jump', player: i, kind: r.jump });
         if (r.landed) s.events.push({ type: 'land', player: i });
         if (r.spiked) deaths.push({ i, reason: 'spikes' });
@@ -260,7 +251,7 @@ const solid = (level: Level, tx: number, ty: number) => tileAt(level, tx, ty) ==
  * One tick of runner physics against the tile grid: run / sprint, jump, double jump,
  * wall slide and wall jump. Shared by the match and the bot tests.
  */
-export function stepBody(level: Level, p: Body, input: Input, mult: number) {
+export function stepBody(level: Level, p: Body, input: Input) {
     let jump: JumpKind | null = null;
     let landed = false, spiked = false;
 
@@ -269,13 +260,13 @@ export function stepBody(level: Level, p: Body, input: Input, mult: number) {
     if (p.lockTicks > 0) { p.lockTicks--; move = p.lockDir; }
     if (move) p.facing = move as -1 | 1;
 
-    const maxV = (input.sprint ? SPRINT_SPEED : RUN_SPEED) * mult;
+    const maxV = input.sprint ? SPRINT_SPEED : RUN_SPEED;
     if (move) {
         const overspeed = Math.sign(p.vx) === move && Math.abs(p.vx) > maxV; // e.g. just let go of sprint
-        const accel = overspeed ? AIR_FRICTION : (p.onGround ? GROUND_ACCEL : AIR_ACCEL) * mult;
+        const accel = overspeed ? AIR_FRICTION : (p.onGround ? GROUND_ACCEL : AIR_ACCEL);
         p.vx = approach(p.vx, move * maxV, accel * DT);
     } else {
-        p.vx = approach(p.vx, 0, (p.onGround ? GROUND_FRICTION : AIR_FRICTION) * mult * DT);
+        p.vx = approach(p.vx, 0, (p.onGround ? GROUND_FRICTION : AIR_FRICTION) * DT);
     }
 
     // --- Jumps: ground (with coyote time), wall, then double jump ---
@@ -296,7 +287,7 @@ export function stepBody(level: Level, p: Body, input: Input, mult: number) {
         } else if (p.wallCoyote > 0) {
             const away = -p.lastWallDir as -1 | 1;
             p.vy = -WALL_JUMP_VY;
-            p.vx = away * WALL_JUMP_VX * Math.sqrt(mult);
+            p.vx = away * WALL_JUMP_VX;
             p.lockTicks = WALL_JUMP_LOCK_TICKS;
             p.lockDir = away;
             p.facing = away;
