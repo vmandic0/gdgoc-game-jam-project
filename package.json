@@ -21,6 +21,7 @@
     "playtest": "esbuild scripts/playtest.ts --bundle --platform=node --log-level=warning --outfile=node_modules/.cache/playtest.cjs && node node_modules/.cache/playtest.cjs"
   },
   "devDependencies": {
+    "@types/node": "^26.6.11",
     "typescript": "~5.7.2",
     "vite": "^6.3.1"
   },
