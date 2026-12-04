@@ -1,15 +1,10 @@
 import { Scene } from 'phaser';
-import { TILE } from '../shared/constants';
+import { TILE } from '../../shared/constants';
 
-// Original retro (8-bit era) art generated at boot: no asset files needed.
-// Keep the texture keys / frame order to swap in your own sprite sheets later.
+// Original retro (8-bit era) art for the world, generated at boot: no asset files needed.
+// Characters live in characterArt.ts, power-up icons in powerupArt.ts.
 
 export const FONT = '"Press Start 2P", monospace';
-
-export const PLAYER_COLORS = [
-    { main: 0xd82800, dark: 0x881400 },
-    { main: 0x00a800, dark: 0x005800 },
-];
 
 export const SKY = 0x5c94fc;
 
@@ -19,56 +14,7 @@ export const FRAME_SPIKE = 16;
 export const FRAME_BRICK = 17;
 const FRAME_COUNT = 18;
 
-const TOP = [
-    '....CCCCC....',
-    '...CCCCCCCC..',
-    '..CCCCCCCCCCC',
-    '..HHSSSSESS..',
-    '..HSSSSSESS..',
-    '..HSSSSSSSSS.',
-    '...SSSSSSSS..',
-    '....SSSSS....',
-    '...BBBBBBB...',
-    '..BBBBBBBBB..',
-    '.SBBBBBBBBBS.',
-    '.SBBWWWWWBBS.',
-    '..BBBBBBBBB..',
-    '...PPPPPPP...',
-];
-const LEGS: Record<string, string[]> = {
-    run0: ['...PPP.PPP...', '..PPP...PPP..', '..PP.....PP..', '..PP.....PP..', '.KKK.....KKK.', '.KKK.....KKK.'],
-    run1: ['....PPPPP....', '....PPPPP....', '....PP.PP....', '....PP.PP....', '...KKK.KKK...', '...KKK.KKK...'],
-    jump: ['...PPP..PPP..', '..PPP....PPP.', '.PPP......KK.', '.KK.......KK.', '.KK..........', '.............'],
-    idle: ['...PPP.PPP...', '...PP...PP...', '...PP...PP...', '...PP...PP...', '..KKK...KKK..', '..KKK...KKK..'],
-};
-/**
- * Wall-slide pose (drawn with the wall on the RIGHT): both hands and one foot pressed
- * flat against the wall, body leaning away, other leg tucked up.
- */
-const WALL = [
-    '...CCCCC.....',
-    '..CCCCCCCC...',
-    'CCCCCCCCCC...',
-    '..SSEHHHSS..S',
-    '..SSESHHHS.SS',
-    '.SSSSSSSHS.SS',
-    '..SSSSSSS..SS',
-    '....SSSSS.BB.',
-    '...BBBBBBBBB.',
-    '..BBBBBBBBB..',
-    '..BBBBBBBB...',
-    '..BBWWWWWB...',
-    '..BBBBBBB....',
-    '...PPPPPP....',
-    '...PPP.PPP...',
-    '..PPP...PPPP.',
-    '.KKK.....PPKK',
-    '.KK.......KKK',
-    '..........KK.',
-    '.............',
-];
-
-function drawPixels(scene: Scene, key: string, rows: string[], palette: Record<string, number>, scale: number) {
+export function drawPixels(scene: Scene, key: string, rows: string[], palette: Record<string, number>, scale: number) {
     const g = scene.add.graphics();
     rows.forEach((row, y) => {
         [...row].forEach((ch, x) => {
@@ -128,19 +74,7 @@ function spikeTile(g: G, ox: number) {
     }
 }
 
-export function generateTextures(scene: Scene) {
-    // ---- Runners: p{i}_{run0,run1,jump,idle,wall}
-    PLAYER_COLORS.forEach((col, i) => {
-        const palette = {
-            C: col.main, B: col.main, S: 0xfcb890, H: 0x5c3010, E: 0x000000,
-            W: 0xfcfcfc, P: 0x2c3c7c, K: 0x5c2c00,
-        };
-        for (const frame of Object.keys(LEGS)) {
-            drawPixels(scene, `p${i}_${frame}`, [...TOP, ...LEGS[frame]], palette, 2);
-        }
-        drawPixels(scene, `p${i}_wall`, WALL, palette, 2);
-    });
-
+export function generateWorldTextures(scene: Scene) {
     // ---- Terrain tileset strip
     let g = scene.add.graphics();
     for (let mask = 0; mask < 16; mask++) groundTile(g, mask * TILE, mask);
@@ -149,15 +83,18 @@ export function generateTextures(scene: Scene) {
     g.generateTexture('tiles', FRAME_COUNT * TILE, TILE);
     g.destroy();
 
-    // ---- Swap box: gold block with swap arrows
+    // ---- Item box: teal crystal crate (gives a random power-up)
     g = scene.add.graphics();
-    const line = 0x2a1004, mark = 0x8a3c00;
+    const line = 0x06262a, mark = 0xe8fcfc;
     px(g, 0, line, 0, 0, 16, 16);
-    px(g, 0, 0xf8b800, 1, 1, 14, 14);
-    px(g, 0, 0xfce08c, 1, 1, 14, 1); px(g, 0, 0xfce08c, 1, 1, 1, 14);
-    [[2, 2], [13, 2], [2, 13], [13, 13]].forEach(([x, y]) => px(g, 0, mark, x, y, 1, 1));
-    px(g, 0, mark, 4, 5, 6, 1); px(g, 0, mark, 9, 4, 1, 3); px(g, 0, mark, 10, 5, 1, 1);
-    px(g, 0, mark, 6, 10, 6, 1); px(g, 0, mark, 6, 9, 1, 3); px(g, 0, mark, 5, 10, 1, 1);
+    px(g, 0, 0x10a8a0, 1, 1, 14, 14);
+    px(g, 0, 0x78ece0, 1, 1, 14, 1); px(g, 0, 0x78ece0, 1, 1, 1, 14);
+    px(g, 0, 0x086860, 1, 14, 14, 1); px(g, 0, 0x086860, 14, 1, 1, 14);
+    [[2, 2], [13, 2], [2, 13], [13, 13]].forEach(([x, y]) => px(g, 0, line, x, y, 1, 1));
+    // diamond in the middle
+    for (let k = 0; k < 4; k++) px(g, 0, mark, 7 - k, 4 + k, 2 + k * 2, 1);
+    for (let k = 0; k < 4; k++) px(g, 0, mark, 4 + k, 8 + k, 8 - k * 2, 1);
+    px(g, 0, 0x10a8a0, 7, 7, 2, 2);
     g.generateTexture('box', 32, 32);
     g.clear();
 

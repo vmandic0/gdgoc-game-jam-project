@@ -1,0 +1,32 @@
+import { TILE_AIR, TILE_SOLID } from './tiles';
+
+export interface Point { x: number; y: number; }
+export interface PxRect { x: number; y: number; w: number; h: number; }
+
+/**
+ * A playable level. Pure data: built by the random generator, from a hand-designed map,
+ * or anything else, and consumed by the simulation and the renderer.
+ */
+export interface Level {
+    id: string;
+    name: string;
+    seed: number;
+    cols: number;
+    rows: number;
+    /** row-major tile ids (see tiles.ts); anything outside the grid counts as solid */
+    tiles: Uint8Array;
+    /** the racing line from start to finish, in pixels (used for progress, leader and camera) */
+    nodes: Point[];
+    /** item boxes, top-left corner in pixels */
+    boxes: Point[];
+    /** player spawn points (top-left of the hitbox), up to MAX_PLAYERS */
+    spawns: Point[];
+    finish: PxRect;
+}
+
+export function tileAt(level: Level, tx: number, ty: number): number {
+    if (tx < 0 || tx >= level.cols || ty < 0 || ty >= level.rows) return TILE_SOLID;
+    return level.tiles[ty * level.cols + tx];
+}
+
+export const isPassable = (t: number) => t === TILE_AIR;

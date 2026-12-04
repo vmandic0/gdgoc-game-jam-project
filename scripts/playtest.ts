@@ -1,14 +1,23 @@
 /**
- * Course solver: proves generated courses can be finished with the real controls and
- * the real physics (stepBody). Best-first search over inputs (left / right / none x
- * jump / no jump, changeable every few ticks), always expanding the state furthest
- * along the racing line. Run with: npm run playtest [-- seeds]
+ * Level checker. Validates every prefab and designed level, then proves courses can be
+ * finished with the real controls and physics (stepBody): a best-first search over inputs
+ * (left / right / none x jump / no jump, changeable every few ticks), always expanding the
+ * state furthest along the racing line.
+ *
+ *   npm run playtest            -> all designed levels + random seeds 1..50
+ *   npm run playtest -- 100     -> random seeds 1..100
+ *   DUMP=1 to print an ASCII map around where the solver got stuck; FROM=n to start at seed n
  */
-import { generateLevel, Level, tileAt, TILE_AIR, TILE_SPIKE } from '../src/shared/level';
+import {
+    buildDesignedLevel, generateRandomLevel, Level, PREFABS, tileAt, TILE_AIR, TILE_SPIKE, validatePrefab,
+} from '../src/shared/level';
+import { DESIGNED_LEVELS } from '../src/shared/level/designed';
+import { baseStats } from '../src/shared/powerups';
 import { Body, Input, newBody, stepBody, updateProgress } from '../src/shared/sim';
 import { PLAYER_H, PLAYER_W, TILE } from '../src/shared/constants';
 
 const DECISION_TICKS = 4;
+const STATS = baseStats();
 const ACTIONS: Input[] = [];
 for (const move of [1, -1, 0]) for (const jump of [true, false]) {
     ACTIONS.push({ left: move < 0, right: move > 0, jump, sprint: false, item: false });
@@ -46,8 +55,8 @@ function inFinish(level: Level, b: Body) {
     return cx >= f.x && cx <= f.x + f.w && cy >= f.y && cy <= f.y + f.h;
 }
 
-function solve(level: Level, budget = 400_000): { ok: boolean; best: Node; expanded: number; secs: number } {
-    const start: Node = { b: { ...newBody(level.spawns[0].x, level.spawns[0].y), progress: 0 }, tick: 0 };
+function solve(level: Level, budget = 400_000): { ok: boolean; best: Node; secs: number } {
+    const start: Node = { b: { ...newBody(level.spawns[0].x, level.spawns[0].y, STATS.airJumps), progress: 0 }, tick: 0 };
     const heap = new Heap();
     const seen = new Set<string>();
     heap.push(0, start);
@@ -60,12 +69,12 @@ function solve(level: Level, budget = 400_000): { ok: boolean; best: Node; expan
             let tick = n.tick, dead = false;
             for (let t = 0; t < DECISION_TICKS; t++) {
                 tick++;
-                if (stepBody(level, b, input).spiked) { dead = true; break; }
+                if (stepBody(level, b, input, STATS).spiked) { dead = true; break; }
             }
             if (dead) continue;
             updateProgress(level, b);
             const c: Node = { b, tick };
-            if (inFinish(level, b)) return { ok: true, best: c, expanded, secs: tick / 60 };
+            if (inFinish(level, b)) return { ok: true, best: c, secs: tick / 60 };
             const key = `${Math.round(b.x / 3)},${Math.round(b.y / 3)},${Math.round(b.vx / 40)},${Math.round(b.vy / 40)},${b.airJumps},${+b.prevJump},${+b.jumpHeld},${b.wallDir},${b.lockTicks > 0}`;
             if (seen.has(key)) continue;
             seen.add(key);
@@ -73,8 +82,10 @@ function solve(level: Level, budget = 400_000): { ok: boolean; best: Node; expan
             heap.push(b.progress * 100 - tick * 0.5, c);
         }
     }
-    return { ok: false, best, expanded, secs: best.tick / 60 };
+    return { ok: false, best, secs: best.tick / 60 };
 }
+
+const solveHard = (level: Level) => { const r = solve(level); return r.ok ? r : solve(level, 3_000_000); };
 
 /** ASCII map: # solid, ^ spike, o racing line, P = furthest point reached */
 function dump(level: Level, b: Body) {
@@ -91,31 +102,49 @@ function dump(level: Level, b: Body) {
     console.log(out);
 }
 
-function sectionAt(level: Level, node: number) {
-    let kind = '?';
-    for (const s of level.sections) if (s.node <= node) kind = s.kind;
-    return kind;
+let failures = 0;
+
+// 1. Prefabs must parse.
+for (const p of PREFABS) {
+    const errs = validatePrefab(p);
+    if (errs.length) { failures++; console.log(`  prefab '${p.id}': ${errs.join('; ')}`); }
 }
 
-// Sanity check: wall off the route completely -> the solver must fail.
+// 2. Solver sanity check: wall off the route completely -> the solver must fail.
 {
-    const level = generateLevel(1);
-    const n = level.nodes[150];
-    const col = Math.floor(n.x / TILE);
+    const level = generateRandomLevel(1);
+    const col = Math.floor(level.nodes[150].x / TILE);
     for (let r = 0; r < level.rows; r++) level.tiles[r * level.cols + col] = 1;
     if (solve(level, 100_000).ok) { console.log('SOLVER BUG: passed through a solid wall'); process.exit(2); }
 }
 
+console.log("sanity ok");
+// 3. Designed levels must build and be beatable.
+for (const def of DESIGNED_LEVELS) {
+    try {
+        const level = buildDesignedLevel(def);
+        const r = solveHard(level);
+        if (r.ok) console.log(`  level '${def.id}': ok (${r.secs.toFixed(1)}s)`);
+        else { failures++; console.log(`  level '${def.id}': NOT beatable (node ${r.best.b.progress}/${level.nodes.length})`); if (process.env.DUMP) dump(level, r.best.b); }
+    } catch (e) {
+        failures++; console.log(`  level '${def.id}': ${(e as Error).message}`);
+    }
+}
+
+// 4. Random courses.
 const SEEDS = Number(process.argv[2] ?? 50);
 let ok = 0, secs = 0;
 const t0 = Date.now();
-for (let seed = Number(process.env.FROM ?? 1); seed <= SEEDS; seed++) {
-    const level = generateLevel(seed);
-    let r = solve(level);
-    if (!r.ok) r = solve(level, 3_000_000); // retry hard cases with a bigger search budget
+const from = Number(process.env.FROM ?? 1);
+for (let seed = from; seed <= SEEDS; seed++) {
+    const level = generateRandomLevel(seed);
+    const r = solveHard(level);
+    if (process.env.VERBOSE) console.log(`  seed ${seed}: ${r.ok ? "ok" : "FAIL"} ${((Date.now() - t0) / 1000).toFixed(1)}s`);
     if (r.ok) { ok++; secs += r.secs; continue; }
-    console.log(`  seed ${seed}: NOT solved, furthest = ${sectionAt(level, r.best.b.progress)} (node ${r.best.b.progress}/${level.nodes.length})`);
+    failures++;
+    console.log(`  seed ${seed}: NOT solved (node ${r.best.b.progress}/${level.nodes.length})`);
     if (process.env.DUMP) dump(level, r.best.b);
 }
-console.log(`solved ${ok}/${SEEDS} courses; avg solver finish time ${(secs / Math.max(1, ok)).toFixed(1)}s; took ${((Date.now() - t0) / 1000).toFixed(1)}s`);
-process.exit(ok === SEEDS ? 0 : 1);
+const n = SEEDS - from + 1;
+console.log(`random: solved ${ok}/${n}; avg solver finish time ${(secs / Math.max(1, ok)).toFixed(1)}s; took ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+process.exit(failures ? 1 : 0);

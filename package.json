@@ -1,6 +1,6 @@
 {
-  "name": "template-vite-ts",
-  "description": "A Phaser 3 TypeScript template using Vite.",
+  "name": "void-dash",
+  "description": "Void Dash: a 1-4 player platformer race (Phaser 4 + Node server).",
   "version": "1.4.0",
   "repository": {
     "type": "git",
@@ -18,16 +18,27 @@
     "build": "node log.js build & vite build --config vite/config.prod.mjs",
     "dev-nolog": "vite --config vite/config.dev.mjs",
     "build-nolog": "vite build --config vite/config.prod.mjs",
-    "playtest": "esbuild scripts/playtest.ts --bundle --platform=node --log-level=warning --outfile=node_modules/.cache/playtest.cjs && node node_modules/.cache/playtest.cjs"
+    "playtest": "esbuild scripts/playtest.ts --bundle --platform=node --log-level=warning --outfile=node_modules/.cache/playtest.cjs && node node_modules/.cache/playtest.cjs",
+    "build:server": "esbuild server/index.ts --bundle --platform=node --target=node20 --log-level=warning --outfile=build/server.cjs",
+    "server": "npm run build:server && node build/server.cjs",
+    "start": "node build/server.cjs",
+    "build:all": "npm run build-nolog && npm run build:server",
+    "typecheck": "tsc --noEmit -p . && tsc --noEmit -p server"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "@types/ws": "^8.18.2",
+    "esbuild": "^0.28.2",
     "typescript": "~5.7.2",
     "vite": "^6.3.1"
   },
   "dependencies": {
     "@fontsource/press-start-2p": "^5.3.0",
     "phaser": "4.0.0",
-    "terser": "^5.39.0"
+    "terser": "^5.39.0",
+    "ws": "^8.23.1"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

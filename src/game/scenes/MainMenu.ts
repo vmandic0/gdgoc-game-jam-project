@@ -1,59 +1,35 @@
 import { Scene } from 'phaser';
-import { VIEW_H, VIEW_W } from '../../shared/constants';
-import { FONT, SKY } from '../textures';
+import { CHARACTERS } from '../../shared/characters';
+import { VIEW_W } from '../../shared/constants';
+import { characterAnim, characterTexture } from '../assets/characterArt';
 import { enterFullscreen } from '../fullscreen';
+import { backdrop, label } from '../ui/backdrop';
+import { MenuList } from '../ui/MenuList';
 
-export class MainMenu extends Scene
-{
-    constructor ()
-    {
-        super('MainMenu');
-    }
+export class MainMenu extends Scene {
+    constructor() { super('MainMenu'); }
 
-    create ()
-    {
+    create(data: { message?: string }) {
         const cx = VIEW_W / 2;
-        this.cameras.main.setBackgroundColor(SKY);
-        this.add.tileSprite(0, 0, VIEW_W, VIEW_H, 'clouds').setOrigin(0);
-        this.add.tileSprite(0, VIEW_H - 260, VIEW_W, 260, 'hills').setOrigin(0);
+        backdrop(this, 'VOID DASH', 80);
+        CHARACTERS.forEach((c, i) => {
+            const x = cx + (i - (CHARACTERS.length - 1) / 2) * 90;
+            this.add.sprite(x, 250, characterTexture(c.id)).setScale(2.5).setOrigin(0.5, 1).play(characterAnim(c.id, 'run')).setFlipX(i >= 2);
+        });
 
-        this.add.text(cx, 110, 'VOID DASH', {
-            fontFamily: FONT, fontSize: 80, color: '#fcfcfc',
-            stroke: '#000000', strokeThickness: 14,
-        }).setOrigin(0.5);
+        const go = (scene: string, d: object = {}) => { enterFullscreen(); this.scene.start(scene, d); };
+        new MenuList(this, [
+            { kind: 'button', label: 'SINGLE PLAYER', action: () => go('CourseSelect', { mode: 'single' }) },
+            { kind: 'button', label: 'LOCAL VERSUS', action: () => go('CourseSelect', { mode: 'local' }) },
+            { kind: 'button', label: 'ONLINE', action: () => go('OnlineMenu') },
+            { kind: 'button', label: 'OPTIONS', action: () => this.scene.start('Options') },
+        ], { x: cx, y: 330, spacing: 56, size: 26 });
 
-        this.add.image(cx - 70, 240, 'p0_run0').setScale(3);
-        this.add.image(cx + 70, 240, 'p1_run1').setScale(3).setFlipX(true);
-
-        const body = [
-            'Race through the tunnels. Run, sprint, double',
-            'jump, slide down walls and kick off them.',
-            'Get a screen ahead and your rival is out.',
-            'Spikes kill. First to the finish wins.',
-            'Press F for fullscreen.',
-            '',
-            '         MOVE  JUMP   SPRINT    ITEM',
-            'RED      A D   W/SPC  L-SHIFT   S',
-            'GREEN    < >   UP     R-SHIFT   DOWN',
-        ];
-        this.add.text(cx, 470, body.join('\n'), {
-            fontFamily: FONT, fontSize: 16, color: '#fcfcfc', align: 'left',
-            stroke: '#000000', strokeThickness: 5, lineSpacing: 10,
-        }).setOrigin(0.5);
-
-        const start = this.add.text(cx, 670, 'PRESS SPACE', {
-            fontFamily: FONT, fontSize: 28, color: '#ffd060',
-            stroke: '#000000', strokeThickness: 8,
-        }).setOrigin(0.5);
-        this.tweens.add({ targets: start, alpha: 0.3, duration: 600, yoyo: true, repeat: -1 });
-
-        const go = () => {
-            // Starting a race is a user gesture, so we're allowed to go fullscreen here.
-            enterFullscreen();
-            this.scene.start('Game', { seed: (Math.random() * 2 ** 31) >>> 0 });
-        };
-        this.input.keyboard!.once('keydown-SPACE', go);
-        this.input.keyboard!.once('keydown-ENTER', go);
-        this.input.once('pointerdown', go);
+        label(this, cx, 590, [
+            'SINGLE: race the clock   LOCAL: 2-4 players, one keyboard',
+            'ONLINE: 2-4 players, different computers',
+            'F = fullscreen',
+        ].join('\n'), 12);
+        if (data?.message) label(this, cx, 680, data.message, 12, '#ff8080');
     }
 }

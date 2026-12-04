@@ -1,11 +1,15 @@
-import { Boot } from './scenes/Boot';
-import { GameOver } from './scenes/GameOver';
-import { Game as MainGame } from './scenes/Game';
-import { MainMenu } from './scenes/MainMenu';
 import { AUTO, Game, Scale } from 'phaser';
-import { Preloader } from './scenes/Preloader';
-import { toggleFullscreen } from './fullscreen';
 import { VIEW_H, VIEW_W } from '../shared/constants';
+import { toggleFullscreen } from './fullscreen';
+import { Boot } from './scenes/Boot';
+import { CourseSelect } from './scenes/CourseSelect';
+import { Game as GameScene } from './scenes/Game';
+import { Lobby } from './scenes/Lobby';
+import { MainMenu } from './scenes/MainMenu';
+import { OnlineMenu } from './scenes/OnlineMenu';
+import { Options } from './scenes/Options';
+import { Preloader } from './scenes/Preloader';
+import { Results } from './scenes/Results';
 
 const config: Phaser.Types.Core.GameConfig = {
     type: AUTO,
@@ -15,16 +19,17 @@ const config: Phaser.Types.Core.GameConfig = {
     backgroundColor: '#000000',
     pixelArt: true,
     scale: { mode: Scale.FIT, autoCenter: Scale.CENTER_BOTH },
-    scene: [Boot, Preloader, MainMenu, MainGame, GameOver],
+    scene: [Boot, Preloader, MainMenu, CourseSelect, Options, OnlineMenu, Lobby, GameScene, Results],
 };
 
 const StartGame = (parent: string) => {
     const game = new Game({ ...config, parent });
-    // F toggles fullscreen from anywhere
+    // F toggles fullscreen from anywhere (except while typing a name / room code)
     window.addEventListener('keydown', e => {
-        if (e.code === 'KeyF') toggleFullscreen();
+        const typing = game.scene.isActive('Options') || game.scene.isActive('OnlineMenu');
+        if (e.code === 'KeyF' && !typing) toggleFullscreen();
     });
     return game;
-}
+};
 
 export default StartGame;

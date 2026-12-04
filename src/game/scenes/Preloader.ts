@@ -1,16 +1,13 @@
 import { Scene } from 'phaser';
-import { generateTextures } from '../textures';
+import { buildAssets, preloadAssets } from '../assets/loader';
 
-export class Preloader extends Scene
-{
-    constructor ()
-    {
-        super('Preloader');
-    }
+export class Preloader extends Scene {
+    constructor() { super('Preloader'); }
 
-    create ()
-    {
-        generateTextures(this);
+    preload() { preloadAssets(this); }
+
+    create() {
+        buildAssets(this);
         this.scene.start('MainMenu');
     }
 }

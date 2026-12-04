@@ -1,55 +1,118 @@
 # Void Dash
 
-A 2-player platformer race built with Phaser 4 + Vite + TypeScript, with an original retro
-8-bit look. Movement-focused: the world is solid ground with one winding pathway carved through it,
-going left, right, up and down. Runs fullscreen in the browser (press F, or it goes fullscreen when
-a race starts).
+A 1-4 player platformer race. Run, sprint, double jump, slide down walls and kick off them
+through tunnels carved in solid ground. Get a whole screen ahead of a rival and they're out.
 
-- **Full control:** run left/right, sprint, jump, double jump, wall slide (stick to a wall and slide
-  down slowly, with its own pose plus sparks) and wall jump (kick off a wall).
-- **The camera follows the leader** (whoever is furthest along the route). Get a screen ahead and
-  your rival is out. The screen edge glows red when you're about to fall off it.
-- **Spike pits** in corridors. Touch the spikes and you lose.
-- First to the finish gate wins. **Swap** boxes let you trade places with your rival.
+Phaser 4 + TypeScript + Vite in the browser, and a small Node WebSocket server for online play.
 
-| Player | Move | Jump | Sprint | Item |
-|--------|------|------|--------|------|
-| Red    | A / D | W or Space | Left Shift | S |
-| Green  | Left / Right | Up | Right Shift (or / or Numpad 0) | Down |
+## Modes
 
-## Run
+| Mode | Players | How it works |
+|---|---|---|
+| Single player | 1 | Time trial. Dying puts you back on the last safe ground. Best times are saved per course. |
+| Local versus | 2-4, one keyboard | Shared camera follows the leader; fall off screen or hit spikes and you're out. |
+| Online | 2-4, different computers | Same rules. One player creates a room and shares the 4-letter code; others join. The host picks the course and starts. |
 
-```
+Controls: single player / online use arrows or WASD (jump: Up / W / Space, sprint: Shift,
+item: Down / S). Local versus layouts are in `src/game/input/keymaps.ts`. F = fullscreen.
+
+## Running it
+
+```bash
 npm install
-npm run dev-nolog     # http://localhost:8080
-npm run playtest      # solver proves 50 generated courses can be finished (pass a number for more)
+npm run dev        # game at http://localhost:8080
+npm run server     # online server at ws://localhost:8787 (needed for Online only)
+npm run playtest   # checks every level and prefab, and solves 50 random courses
+npm run typecheck
 ```
 
 ## Code layout
 
-| Path | What |
-|------|------|
-| `src/shared/` | **Pure game logic, no Phaser/DOM.** Seeded course carver (`level.ts`), fixed 60 Hz deterministic simulation with all movement physics (`sim.ts`), tuning constants (`constants.ts`). |
-| `scripts/playtest.ts` | Search-based solver that plays the real physics to prove courses are finishable. |
-| `src/game/scenes/Game.ts` | Renderer: steps the sim at a fixed rate, interpolates, draws terrain/HUD/effects. |
-| `src/game/input.ts` | `InputSource` interface; `KeyboardInput` (uses key codes, so Left/Right Shift differ). |
-| `src/game/textures.ts` | Generated original retro art: autotiled blocks, bricks, spikes, runners (incl. wall-slide pose), hills, clouds. |
-| `src/game/fullscreen.ts` | Fullscreen helpers (F key / on race start). |
+```
+src/shared/          no Phaser, no DOM: runs in the browser AND on the server
+  constants.ts       physics, camera and network tuning
+  characters.ts      which characters exist (ids, names, colours)
+  level/             everything about maps (see "Levels" below)
+  powerups/          power-up definitions and how they change movement
+  sim/               the deterministic 60 Hz simulation
+    body.ts          runner physics (run, jump, wall slide, wall jump)
+    match.ts         a race: players, items, camera, elimination, winner
+    rules.ts         per-mode rules (elimination, respawn, ...)
+  net/protocol.ts    client <-> server messages
+src/game/            the browser client
+  assets/            art: generated world tiles, character + power-up art config
+  input/             keyboard -> Input, key layouts
+  session/           MatchSession: LocalSession (this computer) / OnlineSession (server)
+  view/              drawing: WorldView, RunnerView, Hud, Effects
+  scenes/            menus, lobby, Game (draws any session), Results
+  net/               WebSocket client, server URL
+  storage/           best times, player profile (localStorage)
+server/              Node server: rooms, authoritative simulation, static file hosting
+scripts/playtest.ts  level checker / course solver
+```
 
-## How courses are made
+The Game scene only draws. Where the match is simulated is the session's job, so all modes
+share the same renderer, HUD and effects.
 
-`generateLevel(seed)` starts from a grid of solid dirt and carves a path section by section:
-corridors (with spike pits and bumps), climbing shafts (wall-jump up), drops, and staircases.
-Sections may double back but are never allowed to touch earlier ones; if the path boxes itself in,
-the generator backs up a few sections and tries something else. The result is cropped and padded
-with dirt. Tuning (section sizes, pit frequency) is in `level.ts`; movement tuning is in
-`constants.ts`. After changing either, run `npm run playtest`.
+## Levels
 
-## Multiplayer plan
+Everything is in `src/shared/level/`. You never touch the game code to add levels.
 
-The sim is built to be server-authoritative:
+- **Hand-made full level**: copy `designed/trainingGrounds.ts`, draw the map in ASCII, list it
+  in `designed/index.ts`. It shows up in the course list. Legend: `#` ground, `.` air, `^` spikes,
+  `?` item box, `S` spawn (up to 4), `F` finish area. The racing line (used for who's leading,
+  the progress bar and the camera) is computed automatically from S to F.
+- **Reusable piece (prefab)**: copy a file in `prefabs/`, draw it with entrance `A` and exit `B`,
+  list it in `prefabs/index.ts`. The random generator mixes prefabs into random courses
+  (`prefabChance` in `random.ts`). You can set `minDifficulty` and `weight` per prefab.
+- **Random sections**: `sections.ts` has the procedural building blocks (corridor, climb, drop,
+  stairs). Add a new kind by adding an entry to `SECTION_TYPES`.
+- **Course list**: `catalog.ts` lists what the menus offer (random, random sprint, designed levels).
 
-1. Both clients get the same `seed`, so they generate the same course locally.
-2. Clients send only their input each tick (`{ left, right, jump, sprint, item }` booleans).
-3. A Node server (WebSocket) imports `src/shared`, runs `stepMatch()` at 60 Hz, and broadcasts `MatchState`.
-4. Clients render the received state. For the remote player, add a `NetworkInput` that implements `InputSource`.
+Run `npm run playtest` after editing: it validates prefabs and checks that every designed level
+and 50 random courses can be finished with the real physics.
+
+## Power-ups
+
+`src/shared/powerups/catalog.ts`: each power-up is one object. Timed ones change movement stats
+for a while (`modifyStats`, e.g. speed, jump height, extra air jump, spike immunity); instant
+ones do something to the match (`activate`, e.g. swap with the runner ahead). `weight` sets how
+often item boxes give it. Its icon goes in `src/game/assets/powerupArt.ts` (pixel glyph or PNG).
+
+## Character art
+
+`src/game/assets/characterArt.ts`. Right now every character uses the built-in placeholder
+pixel runner in its colour. To use your own art, put a sprite sheet in
+`public/assets/characters/` and fill in that character's entry: frame size, which frames make
+idle / run / jump / fall / wall, scale, and how many empty pixels are below the feet. The
+hitbox stays 22x36 regardless of the art.
+
+## Online: how it works
+
+- The server is authoritative: it runs the same `src/shared/sim` code at 60 ticks/s for each room.
+- Clients send only their key states, numbered, every tick. The server sends snapshots 20 times a second.
+- Your own runner is predicted locally (same physics), so controls feel instant. When a
+  snapshot arrives, the client rewinds to the server's version and replays the inputs the
+  server hasn't seen yet. Small differences are eased out.
+- Other runners and the camera are drawn ~110 ms in the past, interpolated between snapshots, so they move smoothly.
+- If someone disconnects mid-race, their runner stops and is soon left behind.
+
+## Hosting (free)
+
+**Recommended: one Render web service** (client + server together, `render.yaml` included):
+1. Push the repo to GitHub.
+2. On render.com: New -> Blueprint -> select the repo. It builds the client and server and runs `npm start`.
+3. Open `https://<name>.onrender.com`. Online play uses the same address, nothing else to set up.
+
+Free tier notes: the service sleeps after ~15 minutes without visitors, and the first visit
+after that takes ~30-60 s to wake it. After that, latency is normal: about 20-50 ms ping
+from Serbia to the Frankfurt region. 750 free instance hours per month is enough for one
+always-on service.
+
+**Optional: client on Firebase Hosting** (Google), server still on Render:
+1. Create `.env.production` with `VITE_SERVER_URL=wss://<name>.onrender.com`.
+2. `npm run build-nolog`, then `npx firebase-tools login`, `npx firebase-tools init hosting`
+   (use `dist`, single-page app: yes), and `npx firebase-tools deploy`. `firebase.json` is included.
+
+Firebase on its own (free Spark plan) can't run a game server: Cloud Functions need the paid
+plan and can't hold WebSockets. That's why the server goes on Render.
