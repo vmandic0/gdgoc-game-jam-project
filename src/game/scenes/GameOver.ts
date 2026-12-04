@@ -1,35 +1,42 @@
 import { Scene } from 'phaser';
+import { PLAYER_NAMES, VIEW_W } from '../../shared/constants';
+import { FONT, PLAYER_COLORS } from '../textures';
+
+export interface GameOverData { winner: number; reason: string; }
 
 export class GameOver extends Scene
 {
-    camera: Phaser.Cameras.Scene2D.Camera;
-    background: Phaser.GameObjects.Image;
-    gameover_text : Phaser.GameObjects.Text;
-
     constructor ()
     {
         super('GameOver');
     }
 
-    create ()
+    create (data: GameOverData)
     {
-        this.camera = this.cameras.main
-        this.camera.setBackgroundColor(0xff0000);
+        const cx = VIEW_W / 2;
+        const color = data.winner >= 0
+            ? '#' + PLAYER_COLORS[data.winner].main.toString(16).padStart(6, '0')
+            : '#ffffff';
+        const title = data.winner >= 0 ? `${PLAYER_NAMES[data.winner].toUpperCase()} WINS!` : 'DRAW!';
 
-        this.background = this.add.image(512, 384, 'background');
-        this.background.setAlpha(0.5);
+        this.cameras.main.setBackgroundColor(0x000000);
+        if (data.winner >= 0) this.add.image(cx, 220, `p${data.winner}_jump`).setScale(4);
 
-        this.gameover_text = this.add.text(512, 384, 'Game Over', {
-            fontFamily: 'Arial Black', fontSize: 64, color: '#ffffff',
-            stroke: '#000000', strokeThickness: 8,
-            align: 'center'
-        });
-        this.gameover_text.setOrigin(0.5);
+        this.add.text(cx, 380, title, {
+            fontFamily: FONT, fontSize: 56, color,
+        }).setOrigin(0.5);
+        this.add.text(cx, 470, data.reason, {
+            fontFamily: FONT, fontSize: 18, color: '#ffffff',
+        }).setOrigin(0.5);
+        this.add.text(cx, 620, 'SPACE: REMATCH    ESC: MENU', {
+            fontFamily: FONT, fontSize: 16, color: '#bbbbbb',
+        }).setOrigin(0.5);
 
-        this.input.once('pointerdown', () => {
-
-            this.scene.start('MainMenu');
-
+        // Small delay so a held jump key doesn't instantly skip this screen.
+        this.time.delayedCall(500, () => {
+            this.input.keyboard!.once('keydown-SPACE', () =>
+                this.scene.start('Game', { seed: (Math.random() * 2 ** 31) >>> 0 }));
+            this.input.keyboard!.once('keydown-ESC', () => this.scene.start('MainMenu'));
         });
     }
 }
