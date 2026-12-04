@@ -19,16 +19,16 @@ export class GameOver extends Scene
             : '#ffffff';
         const title = data.winner >= 0 ? `${PLAYER_NAMES[data.winner].toUpperCase()} WINS!` : 'DRAW!';
 
-        this.cameras.main.setBackgroundColor(0x000000);
-        if (data.winner >= 0) this.add.image(cx, 220, `p${data.winner}_jump`).setScale(4);
+        this.cameras.main.setBackgroundColor(0x1a1420);
+        if (data.winner >= 0) this.add.image(cx, 240, `p${data.winner}_jump`).setScale(4);
 
-        this.add.text(cx, 380, title, {
+        this.add.text(cx, 400, title, {
             fontFamily: FONT, fontSize: 56, color,
         }).setOrigin(0.5);
-        this.add.text(cx, 470, data.reason, {
+        this.add.text(cx, 490, data.reason, {
             fontFamily: FONT, fontSize: 18, color: '#ffffff',
         }).setOrigin(0.5);
-        this.add.text(cx, 620, 'SPACE: REMATCH    ESC: MENU', {
+        this.add.text(cx, 660, 'SPACE: REMATCH    ESC: MENU', {
             fontFamily: FONT, fontSize: 16, color: '#bbbbbb',
         }).setOrigin(0.5);
 

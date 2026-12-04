@@ -11,7 +11,7 @@ const config: Phaser.Types.Core.GameConfig = {
     width: VIEW_W,
     height: VIEW_H,
     parent: 'game-container',
-    backgroundColor: '#5c94fc',
+    backgroundColor: '#1a1420',
     pixelArt: true,
     scale: { mode: Scale.FIT, autoCenter: Scale.CENTER_BOTH },
     scene: [Boot, Preloader, MainMenu, MainGame, GameOver],
