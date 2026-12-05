@@ -1,13 +1,15 @@
 import { MAX_PLAYERS } from '../constants';
 import { gridToLevel, Rect } from './carver';
 import type { Level } from './level';
-import { TILE_AIR, TILE_SOLID, TILE_SPIKE } from './tiles';
+import { TILE_AIR, TILE_SLOPE_L, TILE_SLOPE_R, TILE_SOLID, TILE_SPIKE } from './tiles';
 
 /**
  * A complete hand-designed level, drawn as ASCII.
  *
  * Legend:
- *   #  solid ground     .  open air       ^  spikes (deadly)     ?  item box (open air)
+ *   #  solid ground     .  open air       ^  spikes (deadly)
+ *   /  slope rising to the right     \  slope rising to the left   (45 degrees; put # below them)
+ *   ?  item box spot (open air; one box per runner, stacked upwards)
  *   S  spawn point (open air; give up to 4, players fill them in order; floor below!)
  *   F  finish area (open air; the bounding box of all F cells is the finish zone)
  *   (space) solid ground
@@ -35,6 +37,8 @@ export function buildDesignedLevel(def: DesignedLevelDef): Level {
         switch (ch) {
             case '#': case ' ': break;
             case '^': tiles[i] = TILE_SPIKE; break;
+            case '/': tiles[i] = TILE_SLOPE_R; break;
+            case '\\': tiles[i] = TILE_SLOPE_L; break;
             case '.': tiles[i] = TILE_AIR; break;
             case '?': tiles[i] = TILE_AIR; boxCells.push([x, y]); break;
             case 'S': tiles[i] = TILE_AIR; spawnCells.push([x, y]); break;

@@ -1,8 +1,9 @@
 import {
     BOX_RESPAWN_TICKS, BOX_SIZE, CAMERA_LERP, CAMERA_LOOKAHEAD_NODES, CAMERA_LOOKAHEAD_WEIGHT, COUNTDOWN_TICKS,
-    OFFSCREEN_MARGIN, PLAYER_H, PLAYER_W, RESPAWN_INVULN_TICKS, VIEW_H, VIEW_W,
+    OFFSCREEN_MARGIN, PLAYER_H, PLAYER_W, RESPAWN_INVULN_TICKS, TILE, VIEW_H, VIEW_W,
 } from '../constants';
-import type { Level } from '../level/level';
+import { Level, Point, tileAt } from '../level/level';
+import { TILE_AIR } from '../level/tiles';
 import { powerUp, rollPowerUp } from '../powerups/catalog';
 import { ActiveEffect, statsFor } from '../powerups/stats';
 import { hash32 } from '../rng';
@@ -65,7 +66,7 @@ export function createMatch(level: Level, players: PlayerInfo[], rules: Rules, s
     const c = centre(ps[0]);
     return {
         seed, tick: 0, phase: 'countdown', countdown: COUNTDOWN_TICKS, raceTicks: 0,
-        camX: c.x, camY: c.y, leader: 0, players: ps, boxCooldown: level.boxes.map(() => 0),
+        camX: c.x, camY: c.y, leader: 0, players: ps, boxCooldown: itemBoxes(level, ps.length).map(() => 0),
         winner: null, endReason: '', rules, events: [],
     };
 }
@@ -197,14 +198,53 @@ function useItem(s: MatchState, i: number) {
     p.item = null;
 }
 
+const BOX_STACK_GAP = 40;
+const boxCache = new WeakMap<Level, Map<number, Point[]>>();
+
+/**
+ * Item boxes for a match: every box spot in the level holds one box per runner, stacked
+ * upwards (so each runner can grab one), or side by side where there's no headroom.
+ */
+export function itemBoxes(level: Level, players: number): Point[] {
+    let byCount = boxCache.get(level);
+    if (!byCount) boxCache.set(level, byCount = new Map());
+    const cached = byCount.get(players);
+    if (cached) return cached;
+    const free = (x: number, y: number) => {
+        for (let ty = Math.floor(y / TILE); ty <= Math.floor((y + BOX_SIZE - 1) / TILE); ty++) {
+            for (let tx = Math.floor(x / TILE); tx <= Math.floor((x + BOX_SIZE - 1) / TILE); tx++) {
+                if (tileAt(level, tx, ty) !== TILE_AIR) return false;
+            }
+        }
+        return true;
+    };
+    const out: Point[] = [];
+    for (const spot of level.boxes) {
+        const stack: Point[] = [spot];
+        for (let k = 1; stack.length < players && k < players; k++) {
+            const y = spot.y - k * BOX_STACK_GAP;
+            if (!free(spot.x, y)) break;
+            stack.push({ x: spot.x, y });
+        }
+        for (let k = 1; stack.length < players && k <= 2 * players; k++) {
+            const x = spot.x + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * BOX_STACK_GAP;
+            if (free(x, spot.y)) stack.push({ x, y: spot.y });
+        }
+        out.push(...stack);
+    }
+    byCount.set(players, out);
+    return out;
+}
+
 function collectBoxes(s: MatchState, level: Level, p: PlayerState, i: number) {
     if (p.item) return;
-    for (let bi = 0; bi < level.boxes.length; bi++) {
-        const b = level.boxes[bi];
+    const boxes = itemBoxes(level, s.players.length);
+    for (let bi = 0; bi < boxes.length; bi++) {
+        const b = boxes[bi];
         if (s.boxCooldown[bi] > 0) continue;
         if (p.x < b.x + BOX_SIZE && p.x + PLAYER_W > b.x && p.y < b.y + BOX_SIZE && p.y + PLAYER_H > b.y) {
             s.boxCooldown[bi] = BOX_RESPAWN_TICKS;
-            p.item = rollPowerUp(hash32(s.seed, s.tick, i, bi));
+            p.item = rollPowerUp(hash32(s.seed, s.tick, i, bi), s.players.length > 1);
             s.events.push({ type: 'pickup', player: i, box: bi, item: p.item });
             return;
         }

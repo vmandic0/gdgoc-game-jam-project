@@ -1,4 +1,4 @@
-import { cell, Cursor, Plan } from './carver';
+import { cell, Cursor, newPlan, Plan } from './carver';
 
 /**
  * A prefab is a hand-designed piece of map (drawn as ASCII) that the random generator can
@@ -9,7 +9,9 @@ import { cell, Cursor, Plan } from './carver';
  *
  * Legend:
  *   #  solid ground          .  open air            ^  spikes (deadly)
- *   ?  item box (open air)   A  entrance (open air; must be in column 0, with # below it)
+ *   /  slope rising to the right      \  slope rising to the left   (45 degrees, solid below them!)
+ *   ?  item box spot (open air; one box per runner, stacked upwards)
+ *   A  entrance (open air; must be in column 0, with # below it)
  *   B  exit (open air; must be in the first or last column, with # below it)
  *   (space) leave untouched (stays solid)
  *
@@ -26,6 +28,8 @@ export interface PrefabDef {
     minDifficulty?: number;
     /** relative chance among prefabs. Default 1. */
     weight?: number;
+    /** may be placed open to the sky (no ceiling: everything above the piece is air). Default false. */
+    open?: boolean;
 }
 
 interface Parsed { w: number; h: number; grid: string[][]; a: [number, number]; b: [number, number]; }
@@ -38,7 +42,7 @@ function parse(def: PrefabDef): Parsed | string[] {
     grid.forEach((row, y) => row.forEach((ch, x) => {
         if (ch === 'A') { if (a) errors.push('more than one A'); a = [x, y]; }
         if (ch === 'B') { if (b) errors.push('more than one B'); b = [x, y]; }
-        if (!'#.^?AB '.includes(ch)) errors.push(`unknown character '${ch}' at ${x},${y}`);
+        if (!'#.^?AB/\\ '.includes(ch)) errors.push(`unknown character '${ch}' at ${x},${y}`);
     }));
     if (!a) errors.push('missing entrance A');
     if (!b) errors.push('missing exit B');
@@ -63,17 +67,18 @@ export function validatePrefab(def: PrefabDef): string[] {
 }
 
 /** Turns a prefab into a carving Plan starting at the cursor. */
-export function prefabPlan(def: PrefabDef, c: Cursor): Plan {
+export function prefabPlan(def: PrefabDef, c: Cursor, open = false): Plan {
     const p = parse(def);
     if (Array.isArray(p)) throw new Error(`prefab '${def.id}': ${p.join('; ')}`);
     const [ax, ay] = p.a, [bx, by] = p.b;
     const gx = (x: number) => c.col + c.dir * (x - ax);
     const gy = (y: number) => c.floor - 1 + (y - ay);
-    const plan: Plan = { kind: `prefab:${def.id}`, air: [], spikes: [], fill: [], boxes: [], next: c, length: 0 };
+    const plan = newPlan(`prefab:${def.id}`, c, open);
     p.grid.forEach((row, y) => row.forEach((ch, x) => {
         const at = cell(gx(x), gy(y));
         if (ch === '#') plan.fill.push(at);
         else if (ch === '^') plan.spikes.push(at);
+        else if (ch === '/' || ch === '\\') plan.slopes.push({ c: gx(x), r: gy(y), rise: ((ch === '/' ? 1 : -1) * c.dir) as 1 | -1 });
         else if (ch !== ' ') {
             plan.air.push(at);
             if (ch === '?') plan.boxes.push([gx(x), gy(y)]);

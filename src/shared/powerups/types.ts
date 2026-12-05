@@ -9,6 +9,14 @@ export interface MoveStats {
     airJumps: number;
     wallJumpVX: number;
     wallJumpVY: number;
+    /** multiplies gravity (lower = floatier) */
+    gravityScale: number;
+    /** ticks a runner hangs still after grabbing a wall */
+    wallStickTicks: number;
+    /** top wall-slide speed (px/s) */
+    wallSlideMax: number;
+    /** share of horizontal speed turned into running up a wall on impact */
+    wallRunFactor: number;
     /** spikes don't kill */
     spikeImmune: boolean;
 }
@@ -27,8 +35,10 @@ export interface PowerUpDef {
     id: string;
     name: string;
     description: string;
-    /** relative chance of coming out of an item box (0 = never) */
+    /** relative chance of coming out of an item box (0 = never, e.g. effects other items apply) */
     weight: number;
+    /** only useful against other runners: never rolled in time trial */
+    multiplayerOnly?: boolean;
     /** how long the effect lasts once used; omit for instant power-ups */
     durationTicks?: number;
     /** while active: change movement stats (mutate `stats`) */

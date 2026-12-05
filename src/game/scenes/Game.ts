@@ -42,7 +42,7 @@ export class Game extends Scene {
         const s = this.session.state;
         const lvl = this.session.level;
 
-        this.world = new WorldView(this, lvl);
+        this.world = new WorldView(this, lvl, s.players.length);
         // Draw local players on top, first player topmost.
         this.runners = s.players.map((p, i) => new RunnerView(this, p.character, p.name, 100 - i));
         this.fx = new Effects(this);

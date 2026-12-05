@@ -38,12 +38,15 @@ export class RunnerView {
         this.sprite.setFlipX(!faceRight);
         const feetX = Math.round(x + PLAYER_W / 2), feetY = Math.round(y + PLAYER_H + this.art.footInset * this.art.scale);
         this.sprite.setPosition(feetX, feetY);
-        this.sprite.setAngle(p.wallDir !== 0 && p.vy > 0 ? Math.sin(tick * 0.9) * 2 * p.wallDir : 0);
+        // Lean into slopes; jitter while sliding down a wall.
+        this.sprite.setAngle(p.onGround && p.slope ? -p.slope * 22
+            : p.wallDir !== 0 && p.vy > 60 ? Math.sin(tick * 0.9) * 2 * p.wallDir : 0);
 
         // Blink while invulnerable after a respawn, glow while a power-up is active.
         const blink = p.invuln > 0 && Math.floor(tick / 4) % 2 === 0;
         this.sprite.setAlpha(blink ? 0.3 : 1);
-        if (p.effects.length) this.sprite.setTint(Math.floor(tick / 5) % 2 ? 0xffffff : 0xfff0a0);
+        if (p.effects.some(e => e.id === 'slowed')) this.sprite.setTint(0x6080ff);
+        else if (p.effects.length) this.sprite.setTint(Math.floor(tick / 5) % 2 ? 0xffffff : 0xfff0a0);
         else this.sprite.clearTint();
 
         const visible = p.alive;

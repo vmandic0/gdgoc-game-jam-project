@@ -1,7 +1,21 @@
 # Void Dash
 
-A 1-4 player platformer race. Run, sprint, double jump, slide down walls and kick off them
-through tunnels carved in solid ground. Get a whole screen ahead of a rival and they're out.
+A 1-4 player platformer race with momentum. Run, sprint, double jump, grab and kick off walls,
+build speed down slopes and carry it up the next one or straight up a wall, through caves and
+open-air stretches. Get a whole screen ahead of a rival and they're out.
+
+## Movement
+
+- **Momentum:** speed above your normal top speed (from slopes, dashes) only bleeds off slowly
+  while you keep holding the direction. Let go and you stop.
+- **Slopes (45 degrees):** they pull you down them. Let go on a slope and you slide. Jumping
+  while running uphill adds height; landing on a downhill slope turns your fall into speed.
+  Run off the top of a ramp and you get launched.
+- **Walls:** jump into a wall while still rising and you keep going up for a bit. Hit a wall fast
+  while holding toward it and you run up it (the faster, the higher). Once you stop rising you
+  hang on for 0.2 s, then slide down, slowly at first and faster after. Jump to kick off.
+
+All of it is tuned in `src/shared/constants.ts` (the "Slopes" and "Walls" blocks).
 
 Phaser 4 + TypeScript + Vite in the browser, and a small Node WebSocket server for online play.
 
@@ -35,7 +49,7 @@ src/shared/          no Phaser, no DOM: runs in the browser AND on the server
   level/             everything about maps (see "Levels" below)
   powerups/          power-up definitions and how they change movement
   sim/               the deterministic 60 Hz simulation
-    body.ts          runner physics (run, jump, wall slide, wall jump)
+    body.ts          runner physics (run, jump, slopes, momentum, wall grab / slide / jump / run)
     match.ts         a race: players, items, camera, elimination, winner
     rules.ts         per-mode rules (elimination, respawn, ...)
   net/protocol.ts    client <-> server messages
@@ -60,13 +74,19 @@ Everything is in `src/shared/level/`. You never touch the game code to add level
 
 - **Hand-made full level**: copy `designed/trainingGrounds.ts`, draw the map in ASCII, list it
   in `designed/index.ts`. It shows up in the course list. Legend: `#` ground, `.` air, `^` spikes,
-  `?` item box, `S` spawn (up to 4), `F` finish area. The racing line (used for who's leading,
+  `/` and `\` 45 degree slopes (put `#` under them), `?` item box spot, `S` spawn (up to 4),
+  `F` finish area. The racing line (used for who's leading,
   the progress bar and the camera) is computed automatically from S to F.
 - **Reusable piece (prefab)**: copy a file in `prefabs/`, draw it with entrance `A` and exit `B`,
   list it in `prefabs/index.ts`. The random generator mixes prefabs into random courses
-  (`prefabChance` in `random.ts`). You can set `minDifficulty` and `weight` per prefab.
-- **Random sections**: `sections.ts` has the procedural building blocks (corridor, climb, drop,
-  stairs). Add a new kind by adding an entry to `SECTION_TYPES`.
+  (`prefabChance` in `random.ts`, each prefab at most twice per course). You can set
+  `minDifficulty`, `weight` and `open` (may have open sky above it) per prefab.
+- **Random sections**: `sections.ts` has the procedural building blocks: corridors (each with
+  one theme: dips, bumps, spike pits, low ceilings, or floating platforms outdoors), rolling
+  hills, valleys, ramps up / down, ramp jumps over a gap, climbs, drops and stairs. Add a new
+  kind by adding an entry to `SECTION_TYPES`. The generator avoids repeating a type, keeps
+  spikes out of the two pieces after spikes, and opens pieces to the sky in stretches
+  (`OPEN_CHANCE`): above an open piece there is nothing but sky.
 - **Course list**: `catalog.ts` lists what the menus offer (random, random sprint, designed levels).
 
 Run `npm run playtest` after editing: it validates prefabs and checks that every designed level
@@ -77,7 +97,22 @@ and 50 random courses can be finished with the real physics.
 `src/shared/powerups/catalog.ts`: each power-up is one object. Timed ones change movement stats
 for a while (`modifyStats`, e.g. speed, jump height, extra air jump, spike immunity); instant
 ones do something to the match (`activate`, e.g. swap with the runner ahead). `weight` sets how
-often item boxes give it. Its icon goes in `src/game/assets/powerupArt.ts` (pixel glyph or PNG).
+often item boxes give it; `multiplayerOnly` keeps it out of time trials. Its icon goes in
+`src/game/assets/powerupArt.ts` (pixel glyph or PNG).
+
+| Power-up | Effect |
+|---|---|
+| Speed Up | run and sprint 40% faster, 5 s |
+| Jump Boost | jump higher, 6 s |
+| Triple Jump | one extra air jump, 8 s |
+| Spike Shield | spikes can't hurt you, 5 s (also blocks Shockwave) |
+| Rocket Dash | instant burst to top speed; hold the direction to keep the momentum |
+| Feather | low gravity, 6 s |
+| Wall Grip | walls barely let you slide and you run further up them, 7 s |
+| Swap | trade places with the runner just ahead (versus only) |
+| Shockwave | everyone ahead of you is slowed for 2.5 s (versus only) |
+
+Every item box spot holds one box per runner, stacked upwards, so everyone can grab one.
 
 ## Character art
 

@@ -1,6 +1,6 @@
 import { Scene } from 'phaser';
 import { CHARACTER_ART, characterAnim, characterTexture, Pose } from './characterArt';
-import { generateWorldTextures } from './generated';
+import { CLOUD_IMAGE, CLOUD_URL, generateWorldTextures } from './generated';
 import { generatePixelRunner } from './pixelRunner';
 import { generatePowerUpArt, preloadPowerUpArt } from './powerupArt';
 
@@ -14,6 +14,7 @@ export function preloadAssets(scene: Scene) {
         }
     }
     preloadPowerUpArt(scene);
+    scene.load.image(CLOUD_IMAGE, CLOUD_URL);
 }
 
 /** Generate built-in textures and register animations (call from the same scene's create). */

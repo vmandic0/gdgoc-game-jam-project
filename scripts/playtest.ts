@@ -73,13 +73,18 @@ function solve(level: Level, budget = 400_000): { ok: boolean; best: Node; secs:
             }
             if (dead) continue;
             updateProgress(level, b);
+            // Open sky is endless: never wander more than 8 tiles above the racing line.
+            const node = level.nodes[b.progress];
+            if (b.y + PLAYER_H / 2 < node.y - 8 * TILE) continue;
             const c: Node = { b, tick };
             if (inFinish(level, b)) return { ok: true, best: c, secs: tick / 60 };
-            const key = `${Math.round(b.x / 3)},${Math.round(b.y / 3)},${Math.round(b.vx / 40)},${Math.round(b.vy / 40)},${b.airJumps},${+b.prevJump},${+b.jumpHeld},${b.wallDir},${b.lockTicks > 0}`;
+            const key = `${Math.round(b.x / 3)},${Math.round(b.y / 3)},${Math.round(b.vx / 40)},${Math.round(b.vy / 40)},${b.airJumps},${+b.prevJump},${+b.jumpHeld},${b.wallDir},${b.lockTicks > 0},${b.slope},${b.wallStick > 0 && b.wallStick < 12}`;
             if (seen.has(key)) continue;
             seen.add(key);
             if (b.progress > best.b.progress) best = c;
-            heap.push(b.progress * 100 - tick * 0.5, c);
+            // Furthest along first; stay near the line (big open areas are mostly dead ends for a search).
+            const off = Math.hypot(b.x + PLAYER_W / 2 - node.x, b.y + PLAYER_H / 2 - node.y);
+            heap.push(b.progress * 100 - tick * 0.5 - off * 2, c);
         }
     }
     return { ok: false, best, secs: best.tick / 60 };

@@ -48,7 +48,7 @@ export class Effects {
     /** Continuous effects, once per simulation tick: wall-slide sparks, sprint trails. */
     perTick(tick: number, players: readonly PlayerState[], pos: readonly Vec[], views: readonly RunnerView[]) {
         players.forEach((p, i) => {
-            if (!p.alive || p.wallDir === 0 || p.vy <= 0 || tick % 2) return;
+            if (!p.alive || p.wallDir === 0 || p.vy <= 60 || tick % 2) return;
             const at = pos[i];
             const wx = p.wallDir > 0 ? at.x + PLAYER_W + 1 : at.x - 1;
             for (const yy of [at.y + 8, at.y + PLAYER_H - 4]) {
@@ -62,7 +62,7 @@ export class Effects {
         });
         if (tick % 3) return;
         players.forEach((p, i) => {
-            if (p.alive && p.sprinting && Math.abs(p.vx) > 200) views[i].ghost();
+            if (p.alive && ((p.sprinting && Math.abs(p.vx) > 200) || Math.abs(p.vx) > 520)) views[i].ghost(); // momentum trail
         });
     }
 }

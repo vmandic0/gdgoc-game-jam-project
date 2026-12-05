@@ -21,6 +21,10 @@ export const GROUND_ACCEL = 2600;
 export const AIR_ACCEL = 1700;
 export const GROUND_FRICTION = 3000;
 export const AIR_FRICTION = 500;
+/** Momentum: speed above your normal top speed only bleeds off this slowly (per second). */
+export const OVERSPEED_DECAY = 320;
+/** Hard cap on horizontal speed (downhill slopes, dashes and wall runs can push past sprint). */
+export const MAX_SPEED = 920;
 
 // --- Vertical movement ---
 export const GRAVITY = 2000;
@@ -32,8 +36,20 @@ export const MAX_FALL_SPEED = 1000;
 export const COYOTE_TICKS = 6;
 export const JUMP_BUFFER_TICKS = 7;
 
+// --- Slopes (45 degrees) ---
+export const SLOPE_GRAVITY = GRAVITY * 0.5;  // horizontal pull down a slope
+export const SLOPE_FRICTION = 260;         // low: let go on a slope and you slide down it
+export const SLOPE_JUMP_CARRY = 0.5;       // share of uphill speed added to a jump off a slope
+export const SLOPE_LAND_CARRY = 0.6;       // share of fall speed turned into downhill speed on landing
+export const STEP_UP = 12;                 // px a grounded runner may step up (slope -> flat ground)
+
 // --- Walls ---
-export const WALL_SLIDE_SPEED = 110;
+export const WALL_STICK_TICKS = 12;        // grab: hang still for 0.2 s before sliding
+export const WALL_SLIDE_ACCEL = 650;       // slide starts slow and speeds up...
+export const WALL_SLIDE_MAX = 430;         // ...to this
+export const WALL_UP_GRAVITY = 0.6;        // gravity factor while still moving up along a wall
+export const WALL_RUN_MIN_SPEED = 260;     // hit a wall at least this fast (holding toward it)...
+export const WALL_RUN_FACTOR = 0.95;       // ...and that much of the speed turns into running up it
 export const WALL_JUMP_VX = 330;
 export const WALL_JUMP_VY = 720;
 export const WALL_JUMP_LOCK_TICKS = 8;

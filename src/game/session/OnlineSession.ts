@@ -15,7 +15,7 @@ interface Buffered { at: number; state: MatchSnapshot; events: GameEvent[]; show
 
 /** Body fields the client predicts for its own runner. */
 const BODY_KEYS = [
-    'x', 'y', 'vx', 'vy', 'onGround', 'wallDir', 'facing', 'airJumps', 'coyote', 'wallCoyote', 'lastWallDir',
+    'x', 'y', 'vx', 'vy', 'onGround', 'slope', 'wallDir', 'wallStick', 'facing', 'airJumps', 'coyote', 'wallCoyote', 'lastWallDir',
     'jumpBuffer', 'jumpHeld', 'prevJump', 'lockTicks', 'lockDir', 'progress',
 ] as const;
 type Predicted = Body & { progress: number };

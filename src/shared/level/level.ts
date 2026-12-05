@@ -24,8 +24,13 @@ export interface Level {
     finish: PxRect;
 }
 
+/**
+ * Tile at a cell. Outside the grid is solid ground, except straight up: there the top row
+ * repeats, so columns that are open to the sky stay open forever.
+ */
 export function tileAt(level: Level, tx: number, ty: number): number {
-    if (tx < 0 || tx >= level.cols || ty < 0 || ty >= level.rows) return TILE_SOLID;
+    if (tx < 0 || tx >= level.cols || ty >= level.rows) return TILE_SOLID;
+    if (ty < 0) return level.tiles[tx] === TILE_SOLID ? TILE_SOLID : TILE_AIR;
     return level.tiles[ty * level.cols + tx];
 }
 

@@ -12,7 +12,9 @@ export const SKY = 0x5c94fc;
 export const MASK_UP = 1, MASK_RIGHT = 2, MASK_DOWN = 4, MASK_LEFT = 8;
 export const FRAME_SPIKE = 16;
 export const FRAME_BRICK = 17;
-const FRAME_COUNT = 18;
+export const FRAME_SLOPE_R = 18;   // rising to the right: /
+export const FRAME_SLOPE_L = 19;   // rising to the left (mirror of the above)
+const FRAME_COUNT = 20;
 
 export function drawPixels(scene: Scene, key: string, rows: string[], palette: Record<string, number>, scale: number) {
     const g = scene.add.graphics();
@@ -74,12 +76,53 @@ function spikeTile(g: G, ox: number) {
     }
 }
 
+/** 45 degree slope: the same block, cut diagonally, with a bright lip along the surface. */
+function slopeTile(g: G, ox: number, rise: 1 | -1) {
+    const B = BLOCK;
+    const T = TILE;
+    // solid half
+    const pts = rise > 0 ? [ox, T, ox + T, T, ox + T, 0] : [ox, 0, ox, T, ox + T, T];
+    g.fillStyle(B.base).fillTriangle(pts[0], pts[1], pts[2], pts[3], pts[4], pts[5]);
+    // a few dark speckles inside, like the full blocks
+    const speck = (x: number, y: number) => g.fillStyle(B.dark).fillRect(ox + (rise > 0 ? x : T - x - 4), y, 4, 2);
+    speck(22, 20); speck(14, 26); speck(26, 10);
+    // surface: dark edge, then a light lip just inside it
+    for (let k = 0; k < T; k += 2) {
+        const x = ox + k, y = rise > 0 ? T - k - 2 : k;
+        g.fillStyle(B.line).fillRect(x, y, 2, 2);
+        g.fillStyle(0xffd8a0).fillRect(x, y + 2, 2, 2);
+        g.fillStyle(B.light).fillRect(x, y + 4, 2, 2);
+    }
+    // bottom edge shading like the blocks
+    g.fillStyle(B.dark).fillRect(ox, T - 2, T, 2);
+}
+
+/** The cloud sprite (32x32 pixel art), loaded in preloadAssets. */
+export const CLOUD_IMAGE = 'cloud_img';
+export const CLOUD_URL = 'assets/cloud.png';
+
+/** A 512x512 tile of clouds stamped from the cloud sprite at whole-number scales (stays crisp). */
+function buildCloudLayer(scene: Scene) {
+    const src = scene.textures.get(CLOUD_IMAGE).getSourceImage() as HTMLImageElement;
+    const tex = scene.textures.createCanvas('clouds', 512, 512)!;
+    const ctx = tex.getContext();
+    ctx.imageSmoothingEnabled = false;
+    const stamp = (x: number, y: number, scale: number) => ctx.drawImage(src, x, y, src.width * scale, src.height * scale);
+    stamp(30, 20, 4);
+    stamp(300, 150, 3);
+    stamp(140, 330, 3);
+    stamp(400, 420, 2);
+    tex.refresh();
+}
+
 export function generateWorldTextures(scene: Scene) {
     // ---- Terrain tileset strip
     let g = scene.add.graphics();
     for (let mask = 0; mask < 16; mask++) groundTile(g, mask * TILE, mask);
     spikeTile(g, FRAME_SPIKE * TILE);
     brickTile(g, FRAME_BRICK * TILE);
+    slopeTile(g, FRAME_SLOPE_R * TILE, 1);
+    slopeTile(g, FRAME_SLOPE_L * TILE, -1);
     g.generateTexture('tiles', FRAME_COUNT * TILE, TILE);
     g.destroy();
 
@@ -116,19 +159,23 @@ export function generateWorldTextures(scene: Scene) {
     g.generateTexture('hills', 512, 260);
     g.clear();
 
-    // ---- Clouds (parallax, tiles both ways)
-    const cloud = (x: number, y: number, s: number) => {
-        g.fillStyle(0x000000);
-        g.fillCircle(x, y, 20 * s + 3); g.fillCircle(x + 26 * s, y - 10 * s, 24 * s + 3); g.fillCircle(x + 52 * s, y, 20 * s + 3);
-        g.fillStyle(0xfcfcfc);
-        g.fillCircle(x, y, 20 * s); g.fillCircle(x + 26 * s, y - 10 * s, 24 * s); g.fillCircle(x + 52 * s, y, 20 * s);
-        g.fillStyle(0xa8e4fc).fillRect(x - 8 * s, y + 10 * s, 68 * s, 6 * s);
-    };
-    cloud(60, 70, 1);
-    cloud(330, 200, 0.8);
-    cloud(180, 380, 0.9);
-    g.generateTexture('clouds', 512, 512);
-    g.clear();
+    // ---- Clouds (parallax, tiles both ways): built from public/assets/cloud.png if it loaded
+    if (scene.textures.exists(CLOUD_IMAGE)) {
+        buildCloudLayer(scene);
+    } else {
+        const cloud = (x: number, y: number, s: number) => {
+            g.fillStyle(0x000000);
+            g.fillCircle(x, y, 20 * s + 3); g.fillCircle(x + 26 * s, y - 10 * s, 24 * s + 3); g.fillCircle(x + 52 * s, y, 20 * s + 3);
+            g.fillStyle(0xfcfcfc);
+            g.fillCircle(x, y, 20 * s); g.fillCircle(x + 26 * s, y - 10 * s, 24 * s); g.fillCircle(x + 52 * s, y, 20 * s);
+            g.fillStyle(0xa8e4fc).fillRect(x - 8 * s, y + 10 * s, 68 * s, 6 * s);
+        };
+        cloud(60, 70, 1);
+        cloud(330, 200, 0.8);
+        cloud(180, 380, 0.9);
+        g.generateTexture('clouds', 512, 512);
+        g.clear();
+    }
 
     // ---- Particles
     g.fillStyle(0xfcfcfc).fillRect(0, 0, 4, 4);
