@@ -15,10 +15,13 @@ export class RunnerView {
     private pose: Pose | null = null;
     readonly color: number;
 
-    constructor(private scene: Scene, readonly character: string, name: string, depth: number) {
+    private readonly look: string;
+
+    constructor(private scene: Scene, character: string, name: string, depth: number, skin?: string) {
+        this.look = skin ?? character;
         this.art = CHARACTER_ART[character] ?? Object.values(CHARACTER_ART)[0];
         this.color = characterById(character).color;
-        this.sprite = scene.add.sprite(0, 0, characterTexture(character), 0)
+        this.sprite = scene.add.sprite(0, 0, characterTexture(this.look), 0)
             .setOrigin(0.5, 1).setScale(this.art.scale).setDepth(depth);
         this.tag = scene.add.text(0, 0, name.toUpperCase(), {
             fontFamily: FONT, fontSize: 13, color: hex(this.color), stroke: '#000000', strokeThickness: 5,
@@ -30,7 +33,7 @@ export class RunnerView {
         const pose: Pose = p.wallDir !== 0 ? 'wall'
             : !p.onGround ? (p.vy < 0 ? 'jump' : 'fall')
             : speed < 20 ? 'idle' : 'run';
-        if (pose !== this.pose) { this.sprite.play(characterAnim(this.character, pose)); this.pose = pose; }
+        if (pose !== this.pose) { this.sprite.play(characterAnim(this.look, pose)); this.pose = pose; }
         this.sprite.anims.timeScale = pose === 'run' ? Math.max(0.6, speed / 300) : 1;
 
         // Art faces right; on a wall, the pose presses against it (or away, per config).

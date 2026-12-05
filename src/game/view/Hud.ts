@@ -45,7 +45,7 @@ export class Hud {
         const barX = VIEW_W / 2 - BAR_W / 2;
         scene.add.rectangle(barX, 24 * S, BAR_W, 8 * S, 0x000000, 0.5).setOrigin(0, 0.5);
         scene.add.image(barX + BAR_W + 6 * S, 24 * S, 'checker').setScale(S);
-        this.markers = state.players.map((p, i) => scene.add.image(barX, 24 * S, characterTexture(p.character), 0)
+        this.markers = state.players.map((p, i) => scene.add.image(barX, 24 * S, characterTexture(p.skin ?? p.character), 0)
             .setScale(0.4 * S).setDepth(1001 + state.players.length - i));
 
         // Item slots: one per player on this machine, each in its own view.

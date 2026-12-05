@@ -6,7 +6,7 @@ import { InputSource, KeyboardInput } from '../input/keyboard';
 import { KeyMap } from '../input/keymaps';
 import type { MatchSession, Vec } from './MatchSession';
 
-export interface LocalPlayerSetup { name: string; character: string; keys: KeyMap; }
+export interface LocalPlayerSetup { name: string; character: string; skin?: string; keys: KeyMap; }
 
 /** A match simulated on this machine: single player and same-keyboard versus. */
 export class LocalSession implements MatchSession {
@@ -20,7 +20,7 @@ export class LocalSession implements MatchSession {
 
     constructor(readonly mode: GameMode, readonly levelId: string, readonly seed: number, players: LocalPlayerSetup[]) {
         this.level = withStartPlatforms(buildLevel(levelId, seed), players.length);
-        const infos = players.map(p => ({ name: p.name || characterById(p.character).name, character: p.character }));
+        const infos = players.map(p => ({ name: p.name || characterById(p.character).name, character: p.character, skin: p.skin }));
         this.state = createMatch(this.level, infos, rulesFor(mode, players.length), seed);
         this.inputs = players.map(p => new KeyboardInput(p.keys));
         this.local = players.map((p, i) => ({ player: i, keys: p.keys.label }));

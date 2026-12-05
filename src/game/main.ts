@@ -11,6 +11,7 @@ import { Overlay } from './scenes/Overlay';
 import { Options } from './scenes/Options';
 import { Preloader } from './scenes/Preloader';
 import { Results } from './scenes/Results';
+import { Shop } from './scenes/Shop';
 
 const config: Phaser.Types.Core.GameConfig = {
     type: AUTO,
@@ -20,7 +21,7 @@ const config: Phaser.Types.Core.GameConfig = {
     backgroundColor: '#000000',
     pixelArt: true,
     scale: { mode: Scale.FIT, autoCenter: Scale.CENTER_BOTH },
-    scene: [Boot, Preloader, MainMenu, CourseSelect, Options, OnlineMenu, Lobby, GameScene, Overlay, Results],
+    scene: [Boot, Preloader, MainMenu, CourseSelect, Options, OnlineMenu, Lobby, GameScene, Overlay, Results, Shop],
 };
 
 const StartGame = (parent: string) => {

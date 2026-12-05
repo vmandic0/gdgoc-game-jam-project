@@ -9,7 +9,7 @@ import type { MatchState, PlayerInfo } from '../sim/match';
  * whole match. Clients predict their own runner locally so controls feel instant.
  */
 
-export const PROTOCOL_VERSION = 7; // bump whenever the simulation changes: old clients would mispredict
+export const PROTOCOL_VERSION = 8; // bump whenever the simulation changes: old clients would mispredict
 export const ROOM_CODE_LENGTH = 4;
 export const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no I/O/0/1 to avoid mix-ups
 
@@ -21,6 +21,8 @@ export type ClientMsg =
     | { t: 'join'; v: number; code: string; name: string; character: string }
     | { t: 'setLevel'; levelId: string }
     | { t: 'start' }
+    /** lobby: skins you want to wear; `token` proves you own them */
+    | { t: 'wear'; token: string; skins: string[] }
     | { t: 'backToLobby' }
     /** host only: start the current race over */
     | { t: 'restart' }
