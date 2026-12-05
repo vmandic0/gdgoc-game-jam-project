@@ -1,10 +1,10 @@
 import { GameObjects, Scene } from 'phaser';
 import { BOX_SIZE, MENU_W, TILE, VIEW_H, VIEW_W } from '../../shared/constants';
-import { Level, slopeRise, tileAt, TILE_AIR, TILE_SOLID, TILE_SPIKE, TILE_VOID } from '../../shared/level';
+import { Level, slopeRise, tileAt, TILE_AIR, TILE_SOLID, TILE_SPIKE } from '../../shared/level';
 import { hash32 } from '../../shared/rng';
 import { itemBoxes } from '../../shared/sim';
 import {
-    FONT, FRAME_BRICK, FRAME_SLOPE_L, FRAME_SLOPE_R, FRAME_SPIKE, FRAME_VOID, FRAME_VOID_TOP, MASK_DOWN, MASK_LEFT,
+    FONT, FRAME_BRICK, FRAME_SLOPE_L, FRAME_SLOPE_R, FRAME_SPIKE, MASK_DOWN, MASK_LEFT,
     MASK_RIGHT, MASK_UP, SKY,
 } from '../assets/generated';
 
@@ -53,13 +53,12 @@ export class WorldView {
         const L = this.level;
         const t = tileAt(L, c, r);
         if (t === TILE_SPIKE) return FRAME_SPIKE;
-        if (t === TILE_VOID) return tileAt(L, c, r - 1) === TILE_VOID ? FRAME_VOID : FRAME_VOID_TOP;
         const rise = slopeRise(t);
         if (rise) return rise > 0 ? FRAME_SLOPE_R : FRAME_SLOPE_L;
         if (t !== TILE_SOLID) return -1;
         const open = (dc: number, dr: number) => {
             const n = tileAt(L, c + dc, r + dr);
-            return n === TILE_AIR || n === TILE_SPIKE || n === TILE_VOID;
+            return n === TILE_AIR || n === TILE_SPIKE;
         };
         const mask = (open(0, -1) ? MASK_UP : 0) | (open(1, 0) ? MASK_RIGHT : 0)
             | (open(0, 1) ? MASK_DOWN : 0) | (open(-1, 0) ? MASK_LEFT : 0);

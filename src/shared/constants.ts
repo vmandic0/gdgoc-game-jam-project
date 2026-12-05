@@ -8,9 +8,9 @@ export const STEP_MS = 1000 / TICK_RATE;
 /** Menu layout size. 16:9 so it fills most screens when scaled up to fullscreen. */
 export const MENU_W = 1280;
 export const MENU_H = 720;
-/** Visible world area during a race: zoomed out 1.5x compared to the menus. */
-export const VIEW_W = 1920;
-export const VIEW_H = 1080;
+/** Visible world area during a race: zoomed out 1.25x compared to the menus. */
+export const VIEW_W = 1600;
+export const VIEW_H = 900;
 
 export const TILE = 32;
 export const PLAYER_W = 22;
@@ -19,14 +19,13 @@ export const MAX_PLAYERS = 4;
 
 // --- Horizontal movement (base values; power-ups modify them via MoveStats) ---
 export const RUN_SPEED = 300;
-export const SPRINT_SPEED = 470;
 export const GROUND_ACCEL = 2600;
 export const AIR_ACCEL = 1700;
 export const GROUND_FRICTION = 3000;
 export const AIR_FRICTION = 500;
 /** Momentum: speed above your normal top speed only bleeds off this slowly (per second). */
 export const OVERSPEED_DECAY = 320;
-/** Hard cap on horizontal speed (downhill slopes, dashes and wall runs can push past sprint). */
+/** Hard cap on horizontal speed (downhill slopes, dashes and wall runs can push past run speed). */
 export const MAX_SPEED = 920;
 
 // --- Vertical movement ---

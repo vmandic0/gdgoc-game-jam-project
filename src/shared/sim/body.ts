@@ -5,7 +5,7 @@ import {
     WALL_RUN_MIN_SPEED, WALL_SLIDE_ACCEL, WALL_UP_GRAVITY,
 } from '../constants';
 import { Level, tileAt } from '../level/level';
-import { slopeRise, TILE_SOLID, TILE_SPIKE, TILE_VOID } from '../level/tiles';
+import { slopeRise, TILE_SOLID, TILE_SPIKE } from '../level/tiles';
 import type { MoveStats } from '../powerups/types';
 import type { Input } from './input';
 
@@ -33,7 +33,13 @@ export interface Body {
     lockDir: -1 | 1;
 }
 
-export interface StepResult { jump: JumpKind | null; landed: boolean; spiked: boolean; fell: boolean; wallRun: boolean; }
+export interface StepResult {
+    jump: JumpKind | null; landed: boolean; wallRun: boolean;
+    /** touching spikes, even while immune to them */
+    onSpikes: boolean;
+    /** hurt by spikes: touching them without immunity */
+    spiked: boolean;
+}
 
 export function newBody(x: number, y: number, airJumps: number): Body {
     return {
@@ -93,7 +99,7 @@ function findGround(level: Level, x: number, fromSolid: number, fromSlope: numbe
 }
 
 /**
- * One tick of runner physics against the tile grid: run / sprint, jump, double jump,
+ * One tick of runner physics against the tile grid: run, jump, double jump,
  * wall grab / slide / jump / run, and 45 degree slopes with momentum. Deterministic;
  * used by the match, client prediction and the level checker.
  *
@@ -112,7 +118,7 @@ export function stepBody(level: Level, p: Body, input: Input, stats: MoveStats):
     if (move) p.facing = move as -1 | 1;
 
     const onSlope = p.onGround && p.slope !== 0;
-    const maxV = input.sprint ? stats.sprintSpeed : stats.runSpeed;
+    const maxV = stats.runSpeed;
     if (move) {
         const overspeed = Math.sign(p.vx) === move && Math.abs(p.vx) > maxV;
         p.vx = overspeed
@@ -204,6 +210,14 @@ export function stepBody(level: Level, p: Body, input: Input, stats: MoveStats):
         }
     }
 
+    // Invisible start border: stops you without being a wall you could grab or run up. It only
+    // spans the start area: later parts of the route may well pass further left.
+    const border = level.border;
+    if (border && p.x < border.x && p.x > border.x - 2 * TILE && p.y + PLAYER_H <= border.floor + EPS) {
+        p.x = border.x;
+        p.vx = 0;
+    }
+
     // --- Move Y ---
     const footBefore = p.y + PLAYER_H;
     p.y += p.vy * DT;
@@ -249,16 +263,12 @@ export function stepBody(level: Level, p: Body, input: Input, stats: MoveStats):
     p.wallDir = wall;
     if (p.onGround || p.wallDir !== 0) p.airJumps = stats.airJumps;
 
-    // --- Spikes and void (spike immunity doesn't help against the void) ---
-    let spiked = false, fell = false;
-    const hx0 = Math.floor((p.x + 3) / TILE), hx1 = Math.floor((p.x + PLAYER_W - 3) / TILE);
-    const hy0 = Math.floor((p.y + 3) / TILE), hy1 = Math.floor((p.y + PLAYER_H - 1) / TILE);
-    for (let ty = hy0; ty <= hy1; ty++) {
-        for (let tx = hx0; tx <= hx1; tx++) {
-            const t = tileAt(level, tx, ty);
-            if (t === TILE_VOID) fell = true;
-            else if (t === TILE_SPIKE && !stats.spikeImmune) spiked = true;
-        }
+    // --- Spikes ---
+    let onSpikes = false;
+    const x0 = Math.floor((p.x + 3) / TILE), x1 = Math.floor((p.x + PLAYER_W - 3) / TILE);
+    const sy0 = Math.floor((p.y + 3) / TILE), sy1 = Math.floor((p.y + PLAYER_H - 1) / TILE);
+    for (let ty = sy0; ty <= sy1 && !onSpikes; ty++) {
+        for (let tx = x0; tx <= x1; tx++) if (tileAt(level, tx, ty) === TILE_SPIKE) { onSpikes = true; break; }
     }
-    return { jump, landed, spiked, fell, wallRun };
+    return { jump, landed, wallRun, onSpikes, spiked: onSpikes && !stats.spikeImmune };
 }

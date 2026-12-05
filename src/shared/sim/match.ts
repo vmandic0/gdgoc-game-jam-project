@@ -25,7 +25,6 @@ export interface PlayerState extends Body {
     finishTick: number;
     item: string | null;
     prevItem: boolean;
-    sprinting: boolean;
     progress: number;
     effects: ActiveEffect[];
     /** last place this runner stood safely (respawn point in time trial) */
@@ -60,14 +59,14 @@ export function createMatch(level: Level, players: PlayerInfo[], rules: Rules, s
         const s = level.spawns[i];
         return {
             ...newBody(s.x, s.y, statsFor([]).airJumps), ...info,
-            alive: true, finished: false, finishTick: -1, item: null, prevItem: false, sprinting: false,
+            alive: true, finished: false, finishTick: -1, item: null, prevItem: false,
             progress: 0, effects: [], safeX: s.x, safeY: s.y, safeProgress: 0, invuln: 0, deaths: 0,
         };
     });
     const c = centre(ps[0]);
     return {
         seed, tick: 0, phase: 'countdown', countdown: COUNTDOWN_TICKS, raceTicks: 0,
-        camX: c.x, camY: cameraY(ps[0], CAMERA_ROWS_BELOW), leader: 0, players: ps, boxCooldown: itemBoxes(level, ps.length).map(() => 0),
+        camX: clampToBorder(level, ps[0], c.x), camY: cameraY(ps[0], CAMERA_ROWS_BELOW), leader: 0, players: ps, boxCooldown: itemBoxes(level, ps.length).map(() => 0),
         winner: null, endReason: '', rules, events: [],
     };
 }
@@ -99,15 +98,12 @@ export function stepMatch(s: MatchState, level: Level, inputs: readonly Input[])
     const deaths: { i: number; reason: DeathReason }[] = [];
     s.players.forEach((p, i) => {
         if (!p.alive || p.finished) return;
-        p.sprinting = inputs[i].sprint;
         const r = stepBody(level, p, inputs[i], statsFor(p.effects));
         if (r.jump) s.events.push({ type: 'jump', player: i, kind: r.jump });
         if (r.landed) s.events.push({ type: 'land', player: i });
         updateProgress(level, p);
-        // Respawn invulnerability covers spikes only: there is nothing to stand on in the void.
-        if (r.fell) deaths.push({ i, reason: 'void' });
-        else if (r.spiked && p.invuln === 0) deaths.push({ i, reason: 'spikes' });
-        else if (p.onGround && !r.spiked) { p.safeX = p.x; p.safeY = p.y; p.safeProgress = p.progress; }
+        if (r.spiked && p.invuln === 0) deaths.push({ i, reason: 'spikes' });
+        else if (p.onGround && !r.onSpikes) { p.safeX = p.x; p.safeY = p.y; p.safeProgress = p.progress; }
         collectBoxes(s, level, p, i);
     });
 
@@ -141,6 +137,13 @@ export function stepMatch(s: MatchState, level: Level, inputs: readonly Input[])
 /** Camera centre height that leaves `rows` tiles visible under the runner's feet. */
 const cameraY = (p: { y: number }, rows: number) => p.y + PLAYER_H + rows * TILE - VIEW_H / 2;
 
+/** Near the start, the border is the left edge of the screen. */
+function clampToBorder(level: Level, p: { x: number; y: number }, camX: number) {
+    const b = level.border;
+    const nearStart = b && p.x >= b.x && p.y + PLAYER_H <= b.floor + 2 * TILE;
+    return nearStart ? Math.max(camX, b.x + VIEW_W / 2) : camX;
+}
+
 function updateCamera(s: MatchState, level: Level) {
     const racing = s.players.map((p, i) => ({ p, i })).filter(e => e.p.alive);
     if (!racing.length) return;
@@ -150,7 +153,7 @@ function updateCamera(s: MatchState, level: Level) {
     const L = s.players[lead];
     const c = centre(L);
     const ahead = level.nodes[Math.min(level.nodes.length - 1, L.progress + CAMERA_LOOKAHEAD_NODES)];
-    const tx = c.x + (ahead.x - c.x) * CAMERA_LOOKAHEAD_WEIGHT;
+    const tx = clampToBorder(level, L, c.x + (ahead.x - c.x) * CAMERA_LOOKAHEAD_WEIGHT);
     const falling = !L.onGround && L.y - L.safeY > CAMERA_FALL_MIN_DROP;
     let ty = cameraY(L, CAMERA_ROWS_BELOW + (falling ? CAMERA_FALL_LOOK_ROWS : 0));
     if (s.rules.offscreenElimination) {
@@ -189,7 +192,7 @@ function checkEnd(s: MatchState, finishedNow: number[], deaths: { i: number; rea
     if (!deaths.length) return;
     const left = s.players.map((p, i) => (p.alive ? i : -1)).filter(i => i >= 0);
     const d = deaths[deaths.length - 1];
-    const how = { spikes: 'hit the spikes', void: 'fell into the void', behind: 'got left behind' }[d.reason];
+    const how = d.reason === 'spikes' ? 'hit the spikes' : 'got left behind';
     if (left.length === 0) endMatch(s, -1, s.players.length === 1 ? `You ${how}!` : 'Nobody made it!');
     else if (left.length === 1 && s.rules.endWhenOneLeft) endMatch(s, left[0], `${name(d.i)} ${how}! ${name(left[0])} wins!`);
 }

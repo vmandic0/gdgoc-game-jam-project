@@ -3,7 +3,6 @@ import type { MatchState } from '../sim/match';
 /** The movement numbers stepBody() uses. Power-up effects modify a copy of these. */
 export interface MoveStats {
     runSpeed: number;
-    sprintSpeed: number;
     jumpVelocity: number;
     doubleJumpVelocity: number;
     airJumps: number;

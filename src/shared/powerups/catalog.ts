@@ -10,9 +10,9 @@ const SLOWED_TICKS = Math.round(2.5 * TICK_RATE);
 export const POWERUPS: PowerUpDef[] = [
     {
         id: 'speed', name: 'Speed Up', weight: 3,
-        description: 'Run and sprint 40% faster for 5 seconds.',
+        description: 'Run 40% faster for 5 seconds.',
         durationTicks: 5 * TICK_RATE,
-        modifyStats: s => { s.runSpeed *= 1.4; s.sprintSpeed *= 1.4; },
+        modifyStats: s => { s.runSpeed *= 1.4; },
     },
     {
         id: 'jump', name: 'Jump Boost', weight: 3,
@@ -72,12 +72,6 @@ export const POWERUPS: PowerUpDef[] = [
         modifyStats: s => { s.gravityScale *= 0.55; },
     },
     {
-        id: 'grip', name: 'Wall Grip', weight: 2,
-        description: 'For 7 seconds walls barely let you slide, and you run much further up them.',
-        durationTicks: 7 * TICK_RATE,
-        modifyStats: s => { s.wallStickTicks = 90; s.wallSlideMax *= 0.25; s.wallRunFactor *= 1.35; },
-    },
-    {
         id: 'shock', name: 'Shockwave', weight: 2, multiplayerOnly: true,
         description: 'Everyone ahead of you is slowed for 2.5 seconds (spike shields block it).',
         activate: ({ state, player }) => {
@@ -97,7 +91,7 @@ export const POWERUPS: PowerUpDef[] = [
         id: 'slowed', name: 'Slowed', weight: 0,
         description: 'Hit by a Shockwave.',
         durationTicks: SLOWED_TICKS,
-        modifyStats: s => { s.runSpeed *= 0.55; s.sprintSpeed *= 0.55; s.jumpVelocity *= 0.85; },
+        modifyStats: s => { s.runSpeed *= 0.55; s.jumpVelocity *= 0.85; },
     },
 ];
 

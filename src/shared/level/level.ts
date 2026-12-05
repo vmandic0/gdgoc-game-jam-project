@@ -22,6 +22,11 @@ export interface Level {
     /** player spawn points (top-left of the hitbox), up to MAX_PLAYERS */
     spawns: Point[];
     finish: PxRect;
+    /**
+     * Invisible wall at the left of the start area: runners at or above `floor` can't walk past
+     * `x` (px) leftwards, and the camera doesn't show what's beyond it. Random courses only.
+     */
+    border?: { x: number; floor: number };
 }
 
 /**

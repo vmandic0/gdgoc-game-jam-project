@@ -1,7 +1,7 @@
 import { PLAYER_H, PLAYER_W, TILE } from '../constants';
 import type { Level } from './level';
-import { computeRacingLine } from './racingLine';
-import { slopeTile, TILE_AIR, TILE_SOLID, TILE_SPIKE, TILE_VOID } from './tiles';
+import { Cell, computeRacingLine } from './racingLine';
+import { slopeTile, TILE_AIR, TILE_SOLID, TILE_SPIKE } from './tiles';
 
 /**
  * Grid carving engine used by the random generator. Starts as solid ground; "plans"
@@ -32,8 +32,6 @@ export interface Plan {
     kind: string;
     air: Rect[];
     spikes: Rect[];
-    /** bottomless-hole tiles */
-    voids: Rect[];
     /** solid tiles placed after carving (bumps, ledges, prefab walls) */
     fill: Rect[];
     slopes: SlopeCell[];
@@ -52,7 +50,7 @@ export interface Plan {
 export const cell = (c: number, r: number): Rect => ({ x0: c, y0: r, x1: c, y1: r });
 
 export function newPlan(kind: string, next: Cursor, open = false): Plan {
-    return { kind, air: [], spikes: [], voids: [], fill: [], slopes: [], boxes: [], next, length: 0, open };
+    return { kind, air: [], spikes: [], fill: [], slopes: [], boxes: [], next, length: 0, open };
 }
 
 /**
@@ -65,7 +63,7 @@ export function skyRects(p: Plan): Rect[] {
     if (roof === undefined) return [];
     const top = new Map<number, number>();
     const note = (x: number, y: number) => top.set(x, Math.min(top.get(x) ?? Infinity, y));
-    for (const r of [...p.air, ...p.spikes, ...p.voids]) for (let x = r.x0; x <= r.x1; x++) note(x, r.y0);
+    for (const r of [...p.air, ...p.spikes]) for (let x = r.x0; x <= r.x1; x++) note(x, r.y0);
     for (const s of p.slopes) note(s.c, s.r);
     const out: Rect[] = [];
     for (const [x, y] of top) {
@@ -76,7 +74,7 @@ export function skyRects(p: Plan): Rect[] {
     return out;
 }
 
-const carvedRects = (p: Plan) => [...p.air, ...p.spikes, ...p.voids, ...p.slopes.map(s => cell(s.c, s.r)), ...skyRects(p)];
+const carvedRects = (p: Plan) => [...p.air, ...p.spikes, ...p.slopes.map(s => cell(s.c, s.r)), ...skyRects(p)];
 
 export class Carver {
     readonly tiles = new Uint8Array(GRID_W * GRID_H).fill(TILE_SOLID);
@@ -154,7 +152,6 @@ export class Carver {
         p.air.forEach(r => set(r, TILE_AIR));
         sky.forEach(r => set(r, TILE_AIR, 1));
         p.spikes.forEach(r => set(r, TILE_SPIKE));
-        p.voids.forEach(r => set(r, TILE_VOID));
         p.slopes.forEach(s => set(cell(s.c, s.r), slopeTile(s.rise)));
         p.fill.forEach(r => set(r, TILE_SOLID));
         for (const r of carvedRects(p)) {
@@ -185,7 +182,7 @@ export class Carver {
     }
 
     /** Crop to the carved area (plus a dirt border the camera can see) and build the Level. */
-    toLevel(meta: { id: string; name: string; seed: number; spawnCells: [number, number][] }): Level {
+    toLevel(meta: { id: string; name: string; seed: number; spawnCells: [number, number][]; border?: Cell }): Level {
         return gridToLevel(this.tiles, GRID_W, GRID_H, {
             ...meta, boxCells: this.boxes, finish: this.finish!, top: Math.max(SKY_TOP, this.routeTop - 16),
         });
@@ -202,6 +199,8 @@ export function gridToLevel(
         id: string; name: string; seed: number; spawnCells: [number, number][]; boxCells: [number, number][]; finish: Rect;
         /** crop the top here instead of just above the highest open cell (sky columns run off the top) */
         top?: number;
+        /** first column runners can use, and the floor row of the start area */
+        border?: Cell;
     },
 ): Level {
     let minX = w, minY = h, maxX = 0, maxY = 0;
@@ -230,6 +229,7 @@ export function gridToLevel(
         nodes: line.map(({ c, r }) => ({ x: c * TILE + TILE / 2, y: r * TILE + TILE / 2 })),
         boxes: meta.boxCells.map(([c, r]) => ({ x: px(c), y: py(r) })),
         spawns: meta.spawnCells.map(([c, r]) => ({ x: px(c) + (TILE - PLAYER_W) / 2, y: py(r + 1) - PLAYER_H })),
+        border: meta.border && { x: px(meta.border.c), floor: py(meta.border.r) },
         finish: { x: px(f.x0), y: py(f.y0), w: (f.x1 - f.x0 + 1) * TILE, h: (f.y1 - f.y0 + 1) * TILE },
     };
 }
