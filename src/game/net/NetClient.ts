@@ -15,6 +15,10 @@ export class NetClient {
     /** round-trip time in ms (smoothed) */
     rtt = 0;
     private pingTimer = 0;
+    private lobby: Extract<ServerMsg, { t: 'lobby' }> | null = null;
+
+    /** whether this player hosts the room they're in */
+    get isHost() { return !!this.lobby && this.lobby.you === this.lobby.host; }
 
     get connected() { return this.ws?.readyState === WebSocket.OPEN; }
 
@@ -42,6 +46,7 @@ export class NetClient {
                     const sample = performance.now() - msg.at;
                     this.rtt = this.rtt ? this.rtt * 0.8 + sample * 0.2 : sample;
                 }
+                if (msg.t === 'lobby') this.lobby = msg;
                 this.handlers.get(msg.t)?.forEach(h => h(msg));
             };
         });

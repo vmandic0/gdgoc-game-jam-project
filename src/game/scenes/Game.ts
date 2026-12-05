@@ -1,11 +1,15 @@
 import { Scene } from 'phaser';
 import { characterById } from '../../shared/characters';
-import { MENU_H, MENU_W, VIEW_H, VIEW_W } from '../../shared/constants';
+import { MENU_H, MENU_W, PLAYER_W, VIEW_H, VIEW_W } from '../../shared/constants';
 import { powerUp } from '../../shared/powerups';
 import type { GameEvent } from '../../shared/sim';
+import { FONT } from '../assets/generated';
 import { net } from '../net/NetClient';
-import type { MatchSession } from '../session/MatchSession';
+import type { MatchSession, Vec } from '../session/MatchSession';
+import { OnlineSession } from '../session/OnlineSession';
 import { bestTime } from '../storage/bestTimes';
+import { confirmDialog, Dialog, dialog } from '../ui/dialog';
+import { CameraRig } from '../view/CameraRig';
 import { Effects } from '../view/Effects';
 import { Hud } from '../view/Hud';
 import { hex, RunnerView } from '../view/RunnerView';
@@ -14,21 +18,31 @@ import type { ResultsData } from './Results';
 
 export interface GameData {
     session: MatchSession;
-    /** builds a fresh local session for "play again" (local modes only) */
+    /** builds a fresh local session for "restart" / "play again" (local modes only) */
     again?: (seed: number) => MatchSession;
+    /** shown as a toast when the race screen opens */
+    notice?: string;
 }
+
+/** The "you got X" text floating above a runner. */
+interface Tag { text: Phaser.GameObjects.Text; player: number; age: number; }
+const TAG_MS = 1600;
 
 /**
  * Draws a match and forwards time to it. Knows nothing about where the match runs:
  * that's the session's job (local or online).
  */
 export class Game extends Scene {
-    private session: MatchSession;
     private setup: GameData;
+    private session: MatchSession;
     private world: WorldView;
+    private rig: CameraRig;
     private runners: RunnerView[] = [];
-    private hud: Hud;
+    private hud: Hud | null = null;
+    private overlay: Scene | null = null;
     private fx: Effects;
+    private tags: Tag[] = [];
+    private menu: Dialog | null = null;
     private lastTick = -1;
     private ending = false;
 
@@ -39,39 +53,117 @@ export class Game extends Scene {
         this.session = data.session;
         this.ending = false;
         this.lastTick = -1;
-        // Races render at a larger size (zoomed out, still pixel-exact); menus get theirs back after.
+        this.hud = null;
+        this.overlay = null;
+        this.menu = null;
+        this.tags = [];
+        // Races render at a larger size (still pixel-exact); menus get theirs back after.
         this.scale.setGameSize(VIEW_W, VIEW_H);
-        this.events.once('shutdown', () => this.scale.setGameSize(MENU_W, MENU_H));
         const s = this.session.state;
         const lvl = this.session.level;
+        const locals = this.session.local.map(l => l.player);
 
-        this.world = new WorldView(this, lvl, s.players.length);
+        this.rig = new CameraRig(this, lvl, locals);
+        this.world = new WorldView(this, lvl, this.rig.cameras, this.session.mode === 'local');
         // Draw local players on top, first player topmost.
         this.runners = s.players.map((p, i) => new RunnerView(this, p.character, p.name, 100 - i));
-        this.fx = new Effects(this);
-        const locals = this.session.local.map(l => l.player);
-        const best = this.session.mode === 'single' ? bestTime(this.session.levelId, this.session.seed) : null;
-        this.hud = new Hud(this, s, lvl.nodes.length, locals, best, this.session.mode === 'online' ? locals[0] : null);
+        this.fx = new Effects(this, this.rig);
 
-        this.events.once('shutdown', () => {
-            this.runners.forEach(r => r.destroy());
-            this.session.destroy();
+        const best = this.session.mode === 'single' ? bestTime(this.session.levelId, this.session.seed) : null;
+        this.scene.launch('Overlay', {
+            ready: (overlay: Scene) => {
+                this.overlay = overlay;
+                this.hud = new Hud(overlay, this.session.state, lvl.nodes.length, locals, best, this.session.mode === 'online' ? locals[0] : null);
+                if (data.notice) this.hud.toast(data.notice.toUpperCase(), '#ff8080');
+            },
         });
+
+        // ESC pauses. In fullscreen the browser keeps ESC to itself, so leaving fullscreen pauses too.
+        const onKey = (e: KeyboardEvent) => { if (e.code === 'Escape') this.openPause(); };
+        const onFullscreen = () => { if (!document.fullscreenElement) this.openPause(); };
+        window.addEventListener('keydown', onKey);
+        document.addEventListener('fullscreenchange', onFullscreen);
+
+        const offs: (() => void)[] = [];
         if (this.session.mode === 'online') {
-            const offs = [
+            offs.push(
                 net.onClose(reason => this.scene.start('MainMenu', { message: reason })),
                 net.on('lobby', m => { if (!m.inMatch) this.scene.start('Lobby', { lobby: m }); }),
-            ];
-            this.events.once('shutdown', () => offs.forEach(o => o()));
+                // The host restarted the race.
+                net.on('start', m => {
+                    offs.forEach(o => o());
+                    this.scene.restart({ session: new OnlineSession(net, m.levelId, m.seed, m.you, m.players) });
+                }),
+            );
         }
-        // ESC leaves the race.
-        this.input.keyboard!.on('keydown-ESC', () => {
-            if (this.session.mode === 'online') { net.disconnect(); this.scene.start('OnlineMenu'); }
+
+        const session = this.session;
+        this.events.once('shutdown', () => {
+            window.removeEventListener('keydown', onKey);
+            document.removeEventListener('fullscreenchange', onFullscreen);
+            offs.forEach(o => o());
+            this.closeMenu();
+            this.scene.stop('Overlay');
+            this.runners.forEach(r => r.destroy());
+            session.destroy();
+            this.scale.setGameSize(MENU_W, MENU_H);
+        });
+    }
+
+    /** Offline, the race is frozen while the pause menu (or its confirmation) is up. */
+    private get frozen() { return this.menu !== null && this.session.mode !== 'online'; }
+
+    private openPause() {
+        const overlay = this.overlay;
+        if (!overlay || this.menu || this.ending) return;
+        const online = this.session.mode === 'online';
+        if (!online) { this.tweens.pauseAll(); this.anims.pauseAll(); }
+        this.menu = dialog(overlay, online ? 'MENU' : 'PAUSED', [
+            { kind: 'button', label: 'RESUME', action: () => this.closeMenu() },
+            {
+                kind: 'button', label: online ? 'RESTART (HOST)' : 'RESTART',
+                enabled: () => !online || net.isHost,
+                action: () => this.restartRace(),
+            },
+            { kind: 'button', label: 'EXIT', action: () => this.confirmExit() },
+        ], () => this.closeMenu());
+    }
+
+    private closeMenu() {
+        if (!this.menu) return;
+        this.menu.close();
+        this.menu = null;
+        this.tweens.resumeAll();
+        this.anims.resumeAll();
+    }
+
+    /** Swap the pause menu for a confirmation, keeping the race paused. */
+    private ask(question: string, onYes: () => void) {
+        this.menu?.close();
+        this.menu = confirmDialog(this.overlay!, question, onYes, () => { this.closeMenu(); this.openPause(); });
+    }
+
+    private restartRace() {
+        if (this.session.mode === 'online') {
+            this.ask('RESTART THE RACE FOR EVERYONE?', () => { this.closeMenu(); net.send({ t: 'restart' }); });
+            return;
+        }
+        const again = this.setup.again!;
+        this.closeMenu();
+        this.scene.restart({ session: again(this.session.seed), again });
+    }
+
+    private confirmExit() {
+        const online = this.session.mode === 'online';
+        this.ask(online ? 'LEAVE THE ROOM?' : 'QUIT THE RACE?', () => {
+            this.closeMenu();
+            if (online) { net.disconnect(); this.scene.start('OnlineMenu'); }
             else this.scene.start('MainMenu');
         });
     }
 
     update(_time: number, delta: number) {
+        if (this.frozen) return;
         const events = this.session.update(delta);
         const s = this.session.state;
         const { players: pos, cam } = this.session.positions();
@@ -82,47 +174,74 @@ export class Game extends Scene {
             this.fx.perTick(s.tick, s.players, pos, this.runners);
         }
 
-        const camera = this.cameras.main;
-        camera.scrollX = Math.round(cam.x - VIEW_W / 2);
-        camera.scrollY = Math.round(cam.y - VIEW_H / 2);
-        this.world.update(camera.scrollX, camera.scrollY, s.tick, s.boxCooldown);
         s.players.forEach((p, i) => this.runners[i].update(p, pos[i].x, pos[i].y, s.tick));
-        this.hud.update(s, pos, cam);
+        this.rig.update(s, pos, cam, delta);
+        this.world.update(s.tick, s.boxCooldown, s.bananas);
+        this.updateTags(pos, delta);
+        this.hud?.update(s);
 
         if (s.phase === 'over' && !this.ending) this.finish();
     }
 
-    private onEvent(e: GameEvent, pos: { x: number; y: number }[]) {
+    /** Tell a player on this machine what they picked up, right above their head. */
+    private showTag(player: number, message: string) {
+        this.tags.filter(t => t.player === player).forEach(t => { t.age = TAG_MS; });
+        const text = this.add.text(0, 0, message, {
+            fontFamily: FONT, fontSize: 18, color: '#fce060', stroke: '#000000', strokeThickness: 6,
+        }).setOrigin(0.5, 1).setDepth(600);
+        this.rig.onlyFor(player, text);
+        this.tags.push({ text, player, age: 0 });
+    }
+
+    private updateTags(pos: readonly Vec[], delta: number) {
+        this.tags = this.tags.filter(t => {
+            t.age += delta;
+            if (t.age >= TAG_MS) { t.text.destroy(); return false; }
+            const at = pos[t.player];
+            t.text.setPosition(at.x + PLAYER_W / 2, at.y - 26 - Math.min(1, t.age / 200) * 12)
+                .setAlpha(Math.min(1, (TAG_MS - t.age) / 300));
+            return true;
+        });
+    }
+
+    private onEvent(e: GameEvent, pos: Vec[]) {
         const s = this.session.state;
         this.fx.onEvent(e, s.players, pos);
         const name = (i: number) => s.players[i].name.toUpperCase();
         const color = (i: number) => hex(characterById(s.players[i].character).color);
         switch (e.type) {
-            case 'go': this.hud.go(); break;
-            case 'pickup': this.world.popBox(e.box); break;
+            case 'go': this.hud?.go(); break;
+            case 'pickup':
+                if (this.rig.cameraOf(e.player)) this.showTag(e.player, powerUp(e.item)?.name.toUpperCase() ?? '');
+                break;
             case 'use': {
                 const def = powerUp(e.item);
-                if (def) this.hud.toast(`${name(e.player)}: ${def.name.toUpperCase()}!`, color(e.player));
+                if (def) this.hud?.toast(`${name(e.player)}: ${def.name.toUpperCase()}!`, color(e.player));
                 break;
             }
+            case 'finish':
+                if (s.players.length > 1) this.hud?.toast(`${name(e.player)} FINISHED!`, color(e.player));
+                break;
             case 'die':
-                if (s.players.length > 1 && !s.rules.respawnOnDeath) this.hud.toast(`${name(e.player)} IS OUT!`, color(e.player));
+                if (s.players.length > 1 && !s.rules.respawnOnDeath) this.hud?.toast(`${name(e.player)} IS OUT!`, color(e.player));
                 break;
         }
     }
 
     private finish() {
         this.ending = true;
+        this.closeMenu();
         const s = this.session.state;
         const winner = s.winner ?? -1;
-        if (s.players.length === 1) this.hud.showBanner(winner === 0 ? 'FINISH!' : 'OUT!');
-        else if (winner >= 0) this.hud.showBanner(`${s.players[winner].name.toUpperCase()}\nWINS!`, hex(characterById(s.players[winner].character).color));
-        else this.hud.showBanner('NOBODY WINS!');
+        if (s.players.length === 1) this.hud?.showBanner(winner === 0 ? 'FINISH!' : 'OUT!');
+        else if (winner >= 0) this.hud?.showBanner(`${s.players[winner].name.toUpperCase()}\nWINS!`, hex(characterById(s.players[winner].character).color));
+        else this.hud?.showBanner('NOBODY WINS!');
 
         this.time.delayedCall(1800, () => {
             const result: ResultsData = {
                 mode: this.session.mode, levelId: this.session.levelId, seed: this.session.seed,
-                winner, reason: s.endReason, players: s.players.map(p => ({ name: p.name, character: p.character, finishTick: p.finishTick, alive: p.alive })),
+                winner, reason: s.endReason,
+                players: s.players.map(({ name, character, finishTick, alive, progress, outTick }) => ({ name, character, finishTick, alive, progress, outTick })),
                 raceTicks: s.raceTicks, again: this.setup.again,
             };
             this.scene.start('Results', result);

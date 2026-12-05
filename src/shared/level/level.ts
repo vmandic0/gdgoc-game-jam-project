@@ -1,6 +1,8 @@
 import { TILE_AIR, TILE_SOLID } from './tiles';
 
 export interface Point { x: number; y: number; }
+/** A text placed in the world; `localText` replaces it in local multiplayer. */
+export interface Sign extends Point { text: string; localText?: string; }
 export interface PxRect { x: number; y: number; w: number; h: number; }
 
 /**
@@ -17,8 +19,10 @@ export interface Level {
     tiles: Uint8Array;
     /** the racing line from start to finish, in pixels (used for progress, leader and camera) */
     nodes: Point[];
-    /** item boxes, top-left corner in pixels */
-    boxes: Point[];
+    /** power-up blocks (TILE_ITEM cells), in tile coordinates */
+    boxes: { tx: number; ty: number }[];
+    /** in-world tutorial texts (hand-made levels) */
+    signs?: Sign[];
     /** player spawn points (top-left of the hitbox), up to MAX_PLAYERS */
     spawns: Point[];
     finish: PxRect;

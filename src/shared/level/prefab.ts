@@ -10,7 +10,6 @@ import { cell, Cursor, newPlan, Plan } from './carver';
  * Legend:
  *   #  solid ground          .  open air            ^  spikes (deadly)
  *   /  slope rising to the right      \  slope rising to the left   (45 degrees, solid below them!)
- *   ?  item box spot (open air; one box per runner, stacked upwards)
  *   A  entrance (open air; must be in column 0, with # below it)
  *   B  exit (open air; must be in the first or last column, with # below it)
  *   (space) leave untouched (stays solid)
@@ -42,7 +41,7 @@ function parse(def: PrefabDef): Parsed | string[] {
     grid.forEach((row, y) => row.forEach((ch, x) => {
         if (ch === 'A') { if (a) errors.push('more than one A'); a = [x, y]; }
         if (ch === 'B') { if (b) errors.push('more than one B'); b = [x, y]; }
-        if (!'#.^?AB/\\ '.includes(ch)) errors.push(`unknown character '${ch}' at ${x},${y}`);
+        if (!'#.^AB/\\ '.includes(ch)) errors.push(`unknown character '${ch}' at ${x},${y}`);
     }));
     if (!a) errors.push('missing entrance A');
     if (!b) errors.push('missing exit B');
@@ -53,7 +52,7 @@ function parse(def: PrefabDef): Parsed | string[] {
         if (grid[ay + 1]?.[ax] !== '#') errors.push('A needs # below it');
         if (grid[by + 1]?.[bx] !== '#') errors.push('B needs # below it');
         // A runner is a bit over one tile tall: the doorways need open air above them.
-        const open = (x: number, y: number) => '.?AB'.includes(grid[y]?.[x] ?? '#');
+        const open = (x: number, y: number) => '.AB'.includes(grid[y]?.[x] ?? '#');
         if (!open(ax, ay - 1)) errors.push('the cell above A must be open (runners are 2 tiles tall)');
         if (!open(bx, by - 1)) errors.push('the cell above B must be open (runners are 2 tiles tall)');
     }
@@ -79,10 +78,7 @@ export function prefabPlan(def: PrefabDef, c: Cursor, open = false): Plan {
         if (ch === '#') plan.fill.push(at);
         else if (ch === '^') plan.spikes.push(at);
         else if (ch === '/' || ch === '\\') plan.slopes.push({ c: gx(x), r: gy(y), rise: ((ch === '/' ? 1 : -1) * c.dir) as 1 | -1 });
-        else if (ch !== ' ') {
-            plan.air.push(at);
-            if (ch === '?') plan.boxes.push([gx(x), gy(y)]);
-        }
+        else if (ch !== ' ') plan.air.push(at);
     }));
     const localExit = bx === p.w - 1 ? 1 : -1;
     const exitDir = (localExit * c.dir) as 1 | -1;

@@ -2,11 +2,12 @@ import { Scene } from 'phaser';
 import { characterById } from '../../shared/characters';
 import { MENU_W } from '../../shared/constants';
 import { levelEntry } from '../../shared/level';
-import { formatTime, GameMode } from '../../shared/sim';
+import { formatTime, GameMode, PlayerState, standings } from '../../shared/sim';
 import { net } from '../net/NetClient';
 import type { MatchSession } from '../session/MatchSession';
 import { bestTime, submitTime } from '../storage/bestTimes';
 import { backdrop, label } from '../ui/backdrop';
+import { confirmDialog } from '../ui/dialog';
 import { MenuList, MenuItem } from '../ui/MenuList';
 import { hex } from '../view/RunnerView';
 
@@ -16,12 +17,13 @@ export interface ResultsData {
     seed: number;
     winner: number;
     reason: string;
-    players: { name: string; character: string; finishTick: number; alive: boolean }[];
+    players: Pick<PlayerState, 'name' | 'character' | 'finishTick' | 'alive' | 'progress' | 'outTick'>[];
     raceTicks: number;
     again?: (seed: number) => MatchSession;
 }
 
 const randomSeed = () => (Math.random() * 2 ** 31) >>> 0;
+const PLACES = ['1ST', '2ND', '3RD', '4TH'];
 
 export class Results extends Scene {
     constructor() { super('Results'); }
@@ -46,9 +48,12 @@ export class Results extends Scene {
             const w = d.players[d.winner];
             backdrop(this, w ? `${w.name.toUpperCase()} WINS!` : 'NO WINNER');
             label(this, cx, 200, d.reason, 14);
-            d.players.forEach((p, i) => {
-                const status = i === d.winner ? 'WINNER' : p.finishTick >= 0 ? formatTime(p.finishTick) : p.alive ? '-' : 'OUT';
-                label(this, cx, 260 + i * 36, `${p.name.toUpperCase().padEnd(12)} ${status}`, 16, hex(characterById(p.character).color));
+            const row = (place: string, name: string, time: string) => `${place.padEnd(6)}${name.padEnd(14)}${time.padStart(8)}`;
+            label(this, cx, 255, row('PLACE', 'NAME', 'TIME'), 16, '#fce060');
+            standings(d.players).forEach((i, place) => {
+                const p = d.players[i];
+                const time = p.finishTick >= 0 ? formatTime(p.finishTick) : !p.alive ? 'OUT' : i === d.winner ? '-' : 'DNF';
+                label(this, cx, 295 + place * 36, row(PLACES[place], p.name.toUpperCase(), time), 16, hex(characterById(p.character).color));
             });
         }
 
@@ -61,7 +66,10 @@ export class Results extends Scene {
             this.events.once('shutdown', () => offs.forEach(o => o()));
             // Only the host can take everyone back; the server ignores everyone else.
             items.push({ kind: 'button', label: 'BACK TO LOBBY (HOST)', action: () => net.send({ t: 'backToLobby' }) });
-            items.push({ kind: 'button', label: 'LEAVE', action: () => { net.disconnect(); this.scene.start('MainMenu'); } });
+            items.push({
+                kind: 'button', label: 'LEAVE',
+                action: () => confirmDialog(this, 'LEAVE THE ROOM?', () => { net.disconnect(); this.scene.start('MainMenu'); }),
+            });
             label(this, cx, 680, 'Waiting for the host...', 10);
         } else {
             const play = (seed: number) => this.scene.start('Game', { session: d.again!(seed), again: d.again });
@@ -73,6 +81,6 @@ export class Results extends Scene {
             }
             items.push({ kind: 'button', label: 'MENU', action: () => this.scene.start('MainMenu') });
         }
-        new MenuList(this, items, { x: cx, y: 460, spacing: 50, size: 20 });
+        new MenuList(this, items, { x: cx, y: 500, spacing: 50, size: 20 });
     }
 }

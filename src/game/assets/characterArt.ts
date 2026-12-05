@@ -2,7 +2,7 @@ import { CHARACTERS } from '../../shared/characters';
 import { PIXEL_ANIMS, PIXEL_FRAME_H, PIXEL_FRAME_W } from './pixelRunner';
 
 /**
- * How each character looks. Gameplay doesn't care: every runner has the same 22x36 hitbox.
+ * How each character looks. Gameplay doesn't care: every runner has the same 28x60 hitbox.
  *
  * TO USE YOUR OWN ART for a character:
  *   1. Put a sprite sheet (one row or a grid of equal-size frames) in public/assets/characters/,

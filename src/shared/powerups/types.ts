@@ -1,3 +1,5 @@
+import type { Level } from '../level/level';
+import type { Input } from '../sim/input';
 import type { MatchState } from '../sim/match';
 
 /** The movement numbers stepBody() uses. Power-up effects modify a copy of these. */
@@ -22,6 +24,9 @@ export interface MoveStats {
 
 export interface ActivationContext {
     state: MatchState;
+    level: Level;
+    /** the user's keys at the moment of use (for aiming) */
+    input: Input;
     /** index of the player using the item */
     player: number;
 }

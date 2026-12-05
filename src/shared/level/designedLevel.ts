@@ -1,7 +1,7 @@
 import { MAX_PLAYERS } from '../constants';
 import { gridToLevel, Rect } from './carver';
 import type { Level } from './level';
-import { TILE_AIR, TILE_SLOPE_L, TILE_SLOPE_R, TILE_SOLID, TILE_SPIKE } from './tiles';
+import { TILE_AIR, TILE_BRICK, TILE_ITEM, TILE_PIPE, TILE_SLOPE_L, TILE_SLOPE_R, TILE_SOLID, TILE_SPIKE } from './tiles';
 
 /**
  * A complete hand-designed level, drawn as ASCII.
@@ -9,7 +9,7 @@ import { TILE_AIR, TILE_SLOPE_L, TILE_SLOPE_R, TILE_SOLID, TILE_SPIKE } from './
  * Legend:
  *   #  solid ground     .  open air       ^  spikes (deadly)
  *   /  slope rising to the right     \  slope rising to the left   (45 degrees; put # below them)
- *   ?  item box spot (open air; one box per runner, stacked upwards)
+ *   =  brick (solid)    Q  power-up block (hit it from below)    P  pipe (solid)
  *   S  spawn point (open air; give up to 4, players fill them in order; floor below!)
  *   F  finish area (open air; the bounding box of all F cells is the finish zone)
  *   (space) solid ground
@@ -22,6 +22,8 @@ export interface DesignedLevelDef {
     name: string;
     description?: string;
     rows: string[];
+    /** texts shown in the world, placed by tile column and row */
+    signs?: { c: number; r: number; text: string; localText?: string }[];
 }
 
 export function buildDesignedLevel(def: DesignedLevelDef): Level {
@@ -40,7 +42,9 @@ export function buildDesignedLevel(def: DesignedLevelDef): Level {
             case '/': tiles[i] = TILE_SLOPE_R; break;
             case '\\': tiles[i] = TILE_SLOPE_L; break;
             case '.': tiles[i] = TILE_AIR; break;
-            case '?': tiles[i] = TILE_AIR; boxCells.push([x, y]); break;
+            case '=': tiles[i] = TILE_BRICK; break;
+            case 'P': tiles[i] = TILE_PIPE; break;
+            case 'Q': tiles[i] = TILE_ITEM; boxCells.push([x, y]); break;
             case 'S': tiles[i] = TILE_AIR; spawnCells.push([x, y]); break;
             case 'F':
                 tiles[i] = TILE_AIR;
@@ -55,5 +59,5 @@ export function buildDesignedLevel(def: DesignedLevelDef): Level {
     if (!finish) throw new Error(`level '${def.id}': needs an F finish area`);
     while (spawnCells.length < MAX_PLAYERS) spawnCells.push(spawnCells[spawnCells.length % spawnCells.length]);
 
-    return gridToLevel(tiles, w, h, { id: def.id, name: def.name, seed: 0, spawnCells, boxCells, finish });
+    return gridToLevel(tiles, w, h, { id: def.id, name: def.name, seed: 0, spawnCells, boxCells, finish, signs: def.signs });
 }

@@ -7,6 +7,7 @@ import { Game as GameScene } from './scenes/Game';
 import { Lobby } from './scenes/Lobby';
 import { MainMenu } from './scenes/MainMenu';
 import { OnlineMenu } from './scenes/OnlineMenu';
+import { Overlay } from './scenes/Overlay';
 import { Options } from './scenes/Options';
 import { Preloader } from './scenes/Preloader';
 import { Results } from './scenes/Results';
@@ -19,7 +20,7 @@ const config: Phaser.Types.Core.GameConfig = {
     backgroundColor: '#000000',
     pixelArt: true,
     scale: { mode: Scale.FIT, autoCenter: Scale.CENTER_BOTH },
-    scene: [Boot, Preloader, MainMenu, CourseSelect, Options, OnlineMenu, Lobby, GameScene, Results],
+    scene: [Boot, Preloader, MainMenu, CourseSelect, Options, OnlineMenu, Lobby, GameScene, Overlay, Results],
 };
 
 const StartGame = (parent: string) => {

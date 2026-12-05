@@ -9,7 +9,7 @@ import type { MatchState, PlayerInfo } from '../sim/match';
  * whole match. Clients predict their own runner locally so controls feel instant.
  */
 
-export const PROTOCOL_VERSION = 5; // bump whenever the simulation changes: old clients would mispredict
+export const PROTOCOL_VERSION = 6; // bump whenever the simulation changes: old clients would mispredict
 export const ROOM_CODE_LENGTH = 4;
 export const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no I/O/0/1 to avoid mix-ups
 
@@ -22,6 +22,11 @@ export type ClientMsg =
     | { t: 'setLevel'; levelId: string }
     | { t: 'start' }
     | { t: 'backToLobby' }
+    /** host only: start the current race over */
+    | { t: 'restart' }
+    /** lobby: ask the player in slot `target` to trade characters */
+    | { t: 'swapRequest'; target: number }
+    | { t: 'swapReply'; accept: boolean }
     /** one entry per client tick: [sequence number, input bits] */
     | { t: 'input'; inputs: [number, number][] }
     | { t: 'ping'; at: number };
@@ -36,7 +41,13 @@ export type ServerMsg =
     | { t: 'start'; levelId: string; seed: number; you: number; players: PlayerInfo[] }
     /** `ack` = last input sequence number of yours the server has applied */
     | { t: 'snap'; ack: number; state: MatchSnapshot; events: GameEvent[] }
-    | { t: 'pong'; at: number };
+    | { t: 'pong'; at: number }
+    /** someone wants to trade characters with you */
+    | { t: 'swapAsk'; name: string; character: string }
+    /** the pending question to you is void (they left, or the race started) */
+    | { t: 'swapCancel' }
+    /** answer to your own request */
+    | { t: 'swapResult'; ok: boolean; message: string };
 
 export function isValidRoomCode(code: string) {
     return code.length === ROOM_CODE_LENGTH && [...code].every(c => ROOM_CODE_CHARS.includes(c));

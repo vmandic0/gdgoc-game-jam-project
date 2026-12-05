@@ -1,10 +1,11 @@
 import {
-    BOX_RESPAWN_TICKS, BOX_SIZE, CAMERA_FALL_LOOK_ROWS, CAMERA_FALL_MIN_DROP, CAMERA_KEEP_MARGIN, CAMERA_LERP,
+    BANANA_LIFE_TICKS, BANANA_SIZE, BOX_RESPAWN_TICKS, CAMERA_FALL_LOOK_ROWS, CAMERA_FALL_MIN_DROP, CAMERA_KEEP_MARGIN, CAMERA_LERP,
     CAMERA_LOOKAHEAD_NODES, CAMERA_LOOKAHEAD_WEIGHT, CAMERA_ROWS_BELOW, COUNTDOWN_TICKS,
-    OFFSCREEN_MARGIN, PLAYER_H, PLAYER_W, RESPAWN_INVULN_TICKS, TILE, VIEW_H, VIEW_W,
+    DT, FINISH_TIMEOUT_TICKS, GRAVITY, MAX_FALL_SPEED, OFFSCREEN_MARGIN, PLAYER_H, PLAYER_W, RESPAWN_INVULN_TICKS, TILE,
+    VIEW_H, VIEW_W, ZONE_GRACE_TICKS,
 } from '../constants';
-import { Level, Point, tileAt } from '../level/level';
-import { TILE_AIR } from '../level/tiles';
+import { Level, tileAt } from '../level/level';
+import { isSolidTile, slopeRise, TILE_SPIKE } from '../level/tiles';
 import { powerUp, rollPowerUp } from '../powerups/catalog';
 import { ActiveEffect, statsFor } from '../powerups/stats';
 import { hash32 } from '../rng';
@@ -31,7 +32,12 @@ export interface PlayerState extends Body {
     safeX: number; safeY: number; safeProgress: number;
     invuln: number;
     deaths: number;
+    /** race tick this runner was eliminated, or -1 */
+    outTick: number;
 }
+
+/** A thrown banana peel (top-left of its box). */
+export interface Banana { x: number; y: number; vx: number; vy: number; owner: number; ttl: number; resting: boolean; }
 
 export type Phase = 'countdown' | 'running' | 'over';
 
@@ -45,8 +51,11 @@ export interface MatchState {
     camX: number; camY: number;  // camera centre
     leader: number;
     players: PlayerState[];
-    /** per box: ticks until it's back (0 = available) */
+    /** per power-up block: ticks until it's ready again (0 = ready) */
     boxCooldown: number[];
+    bananas: Banana[];
+    /** ticks during which the zone eliminates nobody (while it moves on from a finisher) */
+    zoneGrace: number;
     winner: number | null;       // player index, -1 for no winner, null while running
     endReason: string;
     rules: Rules;
@@ -60,13 +69,14 @@ export function createMatch(level: Level, players: PlayerInfo[], rules: Rules, s
         return {
             ...newBody(s.x, s.y, statsFor([]).airJumps), ...info,
             alive: true, finished: false, finishTick: -1, item: null, prevItem: false,
-            progress: 0, effects: [], safeX: s.x, safeY: s.y, safeProgress: 0, invuln: 0, deaths: 0,
+            progress: 0, effects: [], safeX: s.x, safeY: s.y, safeProgress: 0, invuln: 0, deaths: 0, outTick: -1,
         };
     });
     const c = centre(ps[0]);
     return {
         seed, tick: 0, phase: 'countdown', countdown: COUNTDOWN_TICKS, raceTicks: 0,
-        camX: clampToBorder(level, ps[0], c.x), camY: cameraY(ps[0], CAMERA_ROWS_BELOW), leader: 0, players: ps, boxCooldown: itemBoxes(level, ps.length).map(() => 0),
+        camX: clampToBorder(level, ps[0], c.x), camY: cameraY(ps[0], CAMERA_ROWS_BELOW), leader: 0, players: ps, boxCooldown: level.boxes.map(() => 0),
+        bananas: [], zoneGrace: 0,
         winner: null, endReason: '', rules, events: [],
     };
 }
@@ -91,7 +101,7 @@ export function stepMatch(s: MatchState, level: Level, inputs: readonly Input[])
         p.prevItem = inputs[i].item;
         p.effects = p.effects.filter(e => --e.ticks > 0);
         if (p.invuln > 0) p.invuln--;
-        if (pressed && p.item && p.alive && !p.finished) useItem(s, i);
+        if (pressed && p.item && p.alive && !p.finished) useItem(s, level, i, inputs[i]);
     });
 
     // 2. Movement
@@ -104,10 +114,12 @@ export function stepMatch(s: MatchState, level: Level, inputs: readonly Input[])
         updateProgress(level, p);
         if (r.spiked && p.invuln === 0) deaths.push({ i, reason: 'spikes' });
         else if (p.onGround && !r.onSpikes) { p.safeX = p.x; p.safeY = p.y; p.safeProgress = p.progress; }
-        collectBoxes(s, level, p, i);
+        if (r.hitBlock) hitBlock(s, level, i, r.hitBlock);
     });
+    updateBananas(s, level);
 
-    // 3. Camera follows whoever is furthest along the racing line
+    // 3. The elimination zone follows whoever is still racing and furthest along the racing line
+    if (s.zoneGrace > 0) s.zoneGrace--;
     updateCamera(s, level);
 
     // 4. Off-screen deaths and finish
@@ -115,7 +127,7 @@ export function stepMatch(s: MatchState, level: Level, inputs: readonly Input[])
     s.players.forEach((p, i) => {
         if (!p.alive || p.finished || deaths.some(d => d.i === i)) return;
         const c = centre(p);
-        if (s.rules.offscreenElimination && (
+        if (s.rules.offscreenElimination && s.zoneGrace === 0 && (
             Math.abs(c.x - s.camX) > VIEW_W / 2 + OFFSCREEN_MARGIN ||
             Math.abs(c.y - s.camY) > VIEW_H / 2 + OFFSCREEN_MARGIN)) {
             deaths.push({ i, reason: 'behind' });
@@ -129,9 +141,29 @@ export function stepMatch(s: MatchState, level: Level, inputs: readonly Input[])
         const p = s.players[i];
         p.finished = true;
         p.finishTick = s.raceTicks;
+        if (i === s.leader) s.zoneGrace = ZONE_GRACE_TICKS;
         s.events.push({ type: 'finish', player: i });
     }
-    checkEnd(s, finishedNow, deaths);
+    checkEnd(s);
+}
+
+/** Final order: finishers by time, then runners still going, then the eliminated (last out ranks higher). */
+export function standings(players: readonly Pick<PlayerState, 'finishTick' | 'alive' | 'progress' | 'outTick'>[]): number[] {
+    const group = (i: number) => (players[i].finishTick >= 0 ? 0 : players[i].alive ? 1 : 2);
+    return players.map((_, i) => i).sort((a, b) => {
+        const A = players[a], B = players[b];
+        if (group(a) !== group(b)) return group(a) - group(b);
+        if (group(a) === 0) return A.finishTick - B.finishTick;
+        return group(a) === 1 ? B.progress - A.progress : B.outTick - A.outTick;
+    });
+}
+
+/** Removes a runner from the race (e.g. they disconnected). */
+export function retire(s: MatchState, i: number) {
+    const p = s.players[i];
+    if (!p.alive || p.finished) return;
+    p.alive = false;
+    p.outTick = s.raceTicks;
 }
 
 /** Camera centre height that leaves `rows` tiles visible under the runner's feet. */
@@ -145,9 +177,9 @@ function clampToBorder(level: Level, p: { x: number; y: number }, camX: number) 
 }
 
 function updateCamera(s: MatchState, level: Level) {
-    const racing = s.players.map((p, i) => ({ p, i })).filter(e => e.p.alive);
+    const racing = s.players.map((p, i) => ({ p, i })).filter(e => e.p.alive && !e.p.finished);
     if (!racing.length) return;
-    let lead = s.players[s.leader].alive ? s.leader : racing[0].i;
+    let lead = racing.some(e => e.i === s.leader) ? s.leader : racing[0].i;
     for (const e of racing) if (e.p.progress > s.players[lead].progress) lead = e.i;
     s.leader = lead;
     const L = s.players[lead];
@@ -158,7 +190,7 @@ function updateCamera(s: MatchState, level: Level) {
     let ty = cameraY(L, CAMERA_ROWS_BELOW + (falling ? CAMERA_FALL_LOOK_ROWS : 0));
     if (s.rules.offscreenElimination) {
         // Move down to keep lower runners in view, but never so far that the leader leaves the top.
-        const feet = racing.filter(e => !e.p.finished && Math.abs(centre(e.p).x - s.camX) <= VIEW_W / 2)
+        const feet = racing.filter(e => Math.abs(centre(e.p).x - s.camX) <= VIEW_W / 2)
             .map(e => e.p.y + PLAYER_H);
         const include = Math.max(...feet) + CAMERA_KEEP_MARGIN - VIEW_H / 2;
         const limit = L.y - CAMERA_KEEP_MARGIN + VIEW_H / 2;
@@ -179,22 +211,34 @@ function kill(s: MatchState, i: number, reason: DeathReason) {
         s.events.push({ type: 'respawn', player: i });
     } else {
         p.alive = false;
+        p.outTick = s.raceTicks;
     }
 }
 
-function checkEnd(s: MatchState, finishedNow: number[], deaths: { i: number; reason: DeathReason }[]) {
-    const name = (i: number) => s.players[i].name;
-    if (finishedNow.length) {
-        const w = finishedNow[0];
-        endMatch(s, w, s.players.length === 1 ? `Finished in ${formatTime(s.raceTicks)}` : `${name(w)} reached the finish!`);
-        return;
-    }
-    if (!deaths.length) return;
-    const left = s.players.map((p, i) => (p.alive ? i : -1)).filter(i => i >= 0);
-    const d = deaths[deaths.length - 1];
-    const how = d.reason === 'spikes' ? 'hit the spikes' : 'got left behind';
-    if (left.length === 0) endMatch(s, -1, s.players.length === 1 ? `You ${how}!` : 'Nobody made it!');
-    else if (left.length === 1 && s.rules.endWhenOneLeft) endMatch(s, left[0], `${name(d.i)} ${how}! ${name(left[0])} wins!`);
+/**
+ * Solo: ends on finishing (or dying, when there's no respawn). Versus: ends early if only one
+ * runner survives before anyone finished; otherwise the rest keep racing for 2nd, 3rd, 4th.
+ */
+function checkEnd(s: MatchState) {
+    const alive = s.players.filter(p => p.alive);
+    const racing = alive.filter(p => !p.finished);
+    const finishers = s.players.filter(p => p.finished);
+    const solo = s.players.length === 1;
+    const lastStanding = s.rules.endWhenOneLeft && !finishers.length && alive.length === 1;
+    const timedOut = finishers.length > 0 && s.raceTicks - Math.min(...finishers.map(p => p.finishTick)) >= FINISH_TIMEOUT_TICKS;
+    if (racing.length && !lastStanding && !timedOut) return;
+
+    const first = standings(s.players)[0];
+    const winner = s.players[first].alive || finishers.length ? first : -1;
+    const w = s.players[first];
+    const deaths = s.events.filter((e): e is Extract<GameEvent, { type: 'die' }> => e.type === 'die');
+    const how = deaths[deaths.length - 1]?.reason === 'spikes' ? 'hit the spikes' : 'got left behind';
+    let reason: string;
+    if (solo) reason = finishers.length ? `Finished in ${formatTime(w.finishTick)}` : `You ${how}!`;
+    else if (winner < 0) reason = 'Nobody made it!';
+    else if (finishers.length) reason = `${w.name} reached the finish first!`;
+    else reason = `${w.name} is the last one standing!`;
+    endMatch(s, winner, reason);
 }
 
 function endMatch(s: MatchState, winner: number, reason: string) {
@@ -203,11 +247,11 @@ function endMatch(s: MatchState, winner: number, reason: string) {
     s.endReason = reason;
 }
 
-function useItem(s: MatchState, i: number) {
+function useItem(s: MatchState, level: Level, i: number, input: Input) {
     const p = s.players[i];
     const def = powerUp(p.item!);
     if (!def) { p.item = null; return; }
-    if (def.activate && !def.activate({ state: s, player: i })) return;
+    if (def.activate && !def.activate({ state: s, level, player: i, input })) return;
     if (def.durationTicks) {
         p.effects = p.effects.filter(e => e.id !== def.id);
         p.effects.push({ id: def.id, ticks: def.durationTicks });
@@ -216,58 +260,54 @@ function useItem(s: MatchState, i: number) {
     p.item = null;
 }
 
-const BOX_STACK_GAP = 40;
-const boxCache = new WeakMap<Level, Map<number, Point[]>>();
+/** Head-butting a ready power-up block gives an item (if your hands are free). */
+function hitBlock(s: MatchState, level: Level, i: number, at: { tx: number; ty: number }) {
+    const p = s.players[i];
+    const box = level.boxes.findIndex(b => b.tx === at.tx && b.ty === at.ty);
+    if (box < 0 || p.item || s.boxCooldown[box] > 0) return;
+    s.boxCooldown[box] = BOX_RESPAWN_TICKS;
+    p.item = rollPowerUp(hash32(s.seed, s.tick, i, box), s.players.length > 1);
+    s.events.push({ type: 'pickup', player: i, box, item: p.item });
+}
 
-/**
- * Item boxes for a match: every box spot in the level holds one box per runner, stacked
- * upwards (so each runner can grab one), or side by side where there's no headroom.
- */
-export function itemBoxes(level: Level, players: number): Point[] {
-    let byCount = boxCache.get(level);
-    if (!byCount) boxCache.set(level, byCount = new Map());
-    const cached = byCount.get(players);
-    if (cached) return cached;
-    const free = (x: number, y: number) => {
-        for (let ty = Math.floor(y / TILE); ty <= Math.floor((y + BOX_SIZE - 1) / TILE); ty++) {
-            for (let tx = Math.floor(x / TILE); tx <= Math.floor((x + BOX_SIZE - 1) / TILE); tx++) {
-                if (tileAt(level, tx, ty) !== TILE_AIR) return false;
+/** Peels fly in an arc, stay where they land and trip the first other runner to touch them. */
+function updateBananas(s: MatchState, level: Level) {
+    const blocked = (x: number, y: number) => {
+        for (let ty = Math.floor(y / TILE); ty <= Math.floor((y + BANANA_SIZE - 1) / TILE); ty++) {
+            for (let tx = Math.floor(x / TILE); tx <= Math.floor((x + BANANA_SIZE - 1) / TILE); tx++) {
+                const t = tileAt(level, tx, ty);
+                if (isSolidTile(t) || slopeRise(t) || t === TILE_SPIKE) return true;
             }
         }
-        return true;
+        return false;
     };
-    const out: Point[] = [];
-    for (const spot of level.boxes) {
-        const stack: Point[] = [spot];
-        for (let k = 1; stack.length < players && k < players; k++) {
-            const y = spot.y - k * BOX_STACK_GAP;
-            if (!free(spot.x, y)) break;
-            stack.push({ x: spot.x, y });
+    s.bananas = s.bananas.filter(b => {
+        if (--b.ttl <= 0 || b.y > level.rows * TILE) return false;
+        if (!b.resting) {
+            b.vy = Math.min(b.vy + GRAVITY * DT, MAX_FALL_SPEED);
+            if (blocked(b.x + b.vx * DT, b.y)) b.vx = 0;
+            else b.x += b.vx * DT;
+            if (!blocked(b.x, b.y + b.vy * DT)) b.y += b.vy * DT;
+            else if (b.vy > 0) { b.resting = true; b.vx = 0; b.vy = 0; }
+            else b.vy = 0;
         }
-        for (let k = 1; stack.length < players && k <= 2 * players; k++) {
-            const x = spot.x + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * BOX_STACK_GAP;
-            if (free(x, spot.y)) stack.push({ x, y: spot.y });
-        }
-        out.push(...stack);
-    }
-    byCount.set(players, out);
-    return out;
+        const i = s.players.findIndex((p, k) => k !== b.owner && p.alive && !p.finished
+            && p.x < b.x + BANANA_SIZE && p.x + PLAYER_W > b.x && p.y < b.y + BANANA_SIZE && p.y + PLAYER_H > b.y);
+        if (i < 0) return true;
+        const p = s.players[i];
+        p.vx *= 0.35;
+        p.effects = p.effects.filter(e => e.id !== 'slip');
+        p.effects.push({ id: 'slip', ticks: powerUp('slip')!.durationTicks! });
+        s.events.push({ type: 'slip', player: i });
+        return false;
+    });
 }
 
-function collectBoxes(s: MatchState, level: Level, p: PlayerState, i: number) {
-    if (p.item) return;
-    const boxes = itemBoxes(level, s.players.length);
-    for (let bi = 0; bi < boxes.length; bi++) {
-        const b = boxes[bi];
-        if (s.boxCooldown[bi] > 0) continue;
-        if (p.x < b.x + BOX_SIZE && p.x + PLAYER_W > b.x && p.y < b.y + BOX_SIZE && p.y + PLAYER_H > b.y) {
-            s.boxCooldown[bi] = BOX_RESPAWN_TICKS;
-            p.item = rollPowerUp(hash32(s.seed, s.tick, i, bi), s.players.length > 1);
-            s.events.push({ type: 'pickup', player: i, box: bi, item: p.item });
-            return;
-        }
-    }
-}
+export const newBanana = (p: { x: number; y: number; vx: number }, dir: -1 | 1, owner: number): Banana => ({
+    x: p.x + PLAYER_W / 2 - BANANA_SIZE / 2, y: p.y + 6,
+    // Keeps ahead of you even at full speed.
+    vx: dir * (420 + Math.max(0, p.vx * dir)), vy: -320, owner, ttl: BANANA_LIFE_TICKS, resting: false,
+});
 
 export function formatTime(ticks: number): string {
     const ms = Math.round(ticks * 1000 / 60);

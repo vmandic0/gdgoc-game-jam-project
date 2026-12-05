@@ -1,5 +1,6 @@
 import { PLAYER_H, PLAYER_W, TILE } from '../constants';
-import type { Level } from './level';
+import { decorate } from './decorate';
+import type { Level, Sign } from './level';
 import { Cell, computeRacingLine } from './racingLine';
 import { slopeTile, TILE_AIR, TILE_SOLID, TILE_SPIKE } from './tiles';
 
@@ -35,8 +36,6 @@ export interface Plan {
     /** solid tiles placed after carving (bumps, ledges, prefab walls) */
     fill: Rect[];
     slopes: SlopeCell[];
-    /** item box spots (tile col, row of the lowest box) */
-    boxes: [number, number][];
     next: Cursor;
     /** rough route length in tiles, used to size the course */
     length: number;
@@ -50,7 +49,7 @@ export interface Plan {
 export const cell = (c: number, r: number): Rect => ({ x0: c, y0: r, x1: c, y1: r });
 
 export function newPlan(kind: string, next: Cursor, open = false): Plan {
-    return { kind, air: [], spikes: [], fill: [], slopes: [], boxes: [], next, length: 0, open };
+    return { kind, air: [], spikes: [], fill: [], slopes: [], next, length: 0, open };
 }
 
 /**
@@ -84,10 +83,9 @@ export class Carver {
     private carvedBy = new Int32Array(GRID_W * GRID_H);
     /** 1 where the cell was carved as sky (above a piece) rather than route */
     private skyCell = new Uint8Array(GRID_W * GRID_H);
-    private history: { cells: number[]; boxes: number; length: number; finish: Rect | null; top: number }[] = [];
+    private history: { cells: number[]; length: number; finish: Rect | null; top: number }[] = [];
     /** highest route row carved so far (sky excluded): the level is cropped a little above it */
     routeTop = GRID_H;
-    boxes: [number, number][] = [];
     finish: Rect | null = null;
     length = 0;
     private seg = 0;
@@ -147,7 +145,7 @@ export class Carver {
                 if (t !== TILE_SOLID) this.carvedBy[i] = id;
             }
         };
-        this.history.push({ cells: log, boxes: this.boxes.length, length: this.length, finish: this.finish, top: this.routeTop });
+        this.history.push({ cells: log, length: this.length, finish: this.finish, top: this.routeTop });
         const sky = skyRects(p);
         p.air.forEach(r => set(r, TILE_AIR));
         sky.forEach(r => set(r, TILE_AIR, 1));
@@ -161,7 +159,6 @@ export class Carver {
             }
         }
         for (const r of p.air) this.routeTop = Math.min(this.routeTop, r.y0);
-        this.boxes.push(...p.boxes);
         this.length += p.length;
         if (p.finish) this.finish = p.finish;
     }
@@ -174,7 +171,6 @@ export class Carver {
             this.carvedBy[h.cells[k]] = h.cells[k + 3];
             this.skyCell[h.cells[k]] = h.cells[k + 4];
         }
-        this.boxes.length = h.boxes;
         this.length = h.length;
         this.finish = h.finish;
         this.routeTop = h.top;
@@ -184,7 +180,7 @@ export class Carver {
     /** Crop to the carved area (plus a dirt border the camera can see) and build the Level. */
     toLevel(meta: { id: string; name: string; seed: number; spawnCells: [number, number][]; border?: Cell }): Level {
         return gridToLevel(this.tiles, GRID_W, GRID_H, {
-            ...meta, boxCells: this.boxes, finish: this.finish!, top: Math.max(SKY_TOP, this.routeTop - 16),
+            ...meta, boxCells: [], finish: this.finish!, top: Math.max(SKY_TOP, this.routeTop - 16), decorate: true,
         });
     }
 }
@@ -201,6 +197,9 @@ export function gridToLevel(
         top?: number;
         /** first column runners can use, and the floor row of the start area */
         border?: Cell;
+        /** add random power-up platforms and pipes (generated courses) */
+        decorate?: boolean;
+        signs?: { c: number; r: number; text: string; localText?: string }[];
     },
 ): Level {
     let minX = w, minY = h, maxX = 0, maxY = 0;
@@ -221,13 +220,21 @@ export function gridToLevel(
     const px = (c: number) => (c - ox) * TILE;
     const py = (r: number) => (r - oy) * TILE;
     const f = meta.finish;
+    const boxCells = meta.boxCells.map(([c, r]) => [c - ox, r - oy] as [number, number]);
+    if (meta.decorate) {
+        // Nothing near the spawns or inside the finish.
+        const clear = (c: number, r: number) => meta.spawnCells.some(([sc, sr]) => Math.abs(c + ox - sc) < 8 && Math.abs(r + oy - sr) < 6)
+            || (c + ox >= f.x0 - 2 && c + ox <= f.x1 + 2 && r + oy >= f.y0 - 2 && r + oy <= f.y1 + 2);
+        boxCells.push(...decorate(out, cols, rows, meta.seed, clear));
+    }
     const finishCell = { c: Math.round((f.x0 + f.x1) / 2) - ox, r: f.y1 - oy };
     const s0 = meta.spawnCells[0];
     const line = computeRacingLine(cols, rows, out, { c: s0[0] - ox, r: s0[1] - oy }, finishCell);
     return {
         id: meta.id, name: meta.name, seed: meta.seed, cols, rows, tiles: out,
         nodes: line.map(({ c, r }) => ({ x: c * TILE + TILE / 2, y: r * TILE + TILE / 2 })),
-        boxes: meta.boxCells.map(([c, r]) => ({ x: px(c), y: py(r) })),
+        boxes: boxCells.map(([tx, ty]) => ({ tx, ty })),
+        signs: meta.signs?.map((s): Sign => ({ x: px(s.c), y: py(s.r), text: s.text, localText: s.localText })),
         spawns: meta.spawnCells.map(([c, r]) => ({ x: px(c) + (TILE - PLAYER_W) / 2, y: py(r + 1) - PLAYER_H })),
         border: meta.border && { x: px(meta.border.c), floor: py(meta.border.r) },
         finish: { x: px(f.x0), y: py(f.y0), w: (f.x1 - f.x0 + 1) * TILE, h: (f.y1 - f.y0 + 1) * TILE },

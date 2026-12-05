@@ -26,6 +26,6 @@ export function rulesFor(mode: GameMode, playerCount: number): Rules {
 
 export const MODE_NAMES: Record<GameMode, string> = {
     single: 'Single Player',
-    local: 'Local Versus',
+    local: 'Local Multiplayer',
     online: 'Online',
 };

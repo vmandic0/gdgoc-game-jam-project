@@ -1,4 +1,6 @@
 import { MAX_SPEED, TICK_RATE } from '../constants';
+import { newBanana } from '../sim/match';
+import { fireHook } from './hook';
 import type { PowerUpDef } from './types';
 
 const SLOWED_TICKS = Math.round(2.5 * TICK_RATE);
@@ -85,6 +87,28 @@ export const POWERUPS: PowerUpDef[] = [
             }
             return true;
         },
+    },
+    {
+        id: 'banana', name: 'Banana', weight: 3, multiplayerOnly: true,
+        description: 'Throw a peel the way you hold (or face). Others slip on it and slow down.',
+        activate: ({ state, player, input }) => {
+            const me = state.players[player];
+            const dir = input.left === input.right ? me.facing : input.left ? -1 : 1;
+            state.bananas.push(newBanana(me, dir, player));
+            return true;
+        },
+    },
+    {
+        id: 'hook', name: 'Hook', weight: 2, multiplayerOnly: true,
+        description: 'Hook the nearest runner in sight: you both end up half way between.',
+        activate: fireHook,
+    },
+    {
+        // Not in boxes: what a banana peel does.
+        id: 'slip', name: 'Slipped', weight: 0,
+        description: 'Slipped on a banana.',
+        durationTicks: Math.round(1.8 * TICK_RATE),
+        modifyStats: s => { s.runSpeed *= 0.6; },
     },
     {
         // Not in boxes: what Shockwave does to the runners it hits.

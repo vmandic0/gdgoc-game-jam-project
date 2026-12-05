@@ -14,7 +14,12 @@ export const FRAME_SPIKE = 16;
 export const FRAME_BRICK = 17;
 export const FRAME_SLOPE_R = 18;   // rising to the right: /
 export const FRAME_SLOPE_L = 19;   // rising to the left (mirror of the above)
-const FRAME_COUNT = 20;
+export const FRAME_PLATFORM = 20;
+export const FRAME_ITEM = 21;
+export const FRAME_ITEM_USED = 22;
+/** Pipe pieces: top-left, top-right, bottom-left, bottom-right. */
+export const FRAME_PIPE = 23;
+const FRAME_COUNT = 27;
 
 export function drawPixels(scene: Scene, key: string, rows: string[], palette: Record<string, number>, scale: number) {
     const g = scene.add.graphics();
@@ -97,6 +102,29 @@ function slopeTile(g: G, ox: number, rise: 1 | -1) {
     g.fillStyle(B.dark).fillRect(ox, T - 2, T, 2);
 }
 
+/** Power-up block: gold with a "?" while ready, dull once used. */
+function itemTile(g: G, ox: number, ready: boolean) {
+    px(g, ox, 0x1c0a02, 0, 0, 16, 16);
+    px(g, ox, ready ? 0xf0a800 : 0x8c6c50, 1, 1, 14, 14);
+    px(g, ox, ready ? 0xffe080 : 0xa88870, 1, 1, 14, 1); px(g, ox, ready ? 0xffe080 : 0xa88870, 1, 1, 1, 14);
+    [[2, 2], [13, 2], [2, 13], [13, 13]].forEach(([x, y]) => px(g, ox, 0x1c0a02, x, y, 1, 1));
+    if (!ready) return;
+    const mark = (x: number, y: number, w: number, h: number) => px(g, ox, 0xfcfcfc, x, y, w, h);
+    mark(6, 3, 4, 2); mark(4, 4, 2, 2); mark(10, 4, 2, 3); mark(8, 7, 2, 3); mark(8, 11, 2, 2);
+}
+
+/** One quarter of a 2x2 pipe: a wider lip on top, a slightly narrower body below. */
+function pipeTile(g: G, ox: number, right: boolean, bottom: boolean) {
+    const line = 0x002800;
+    // x range of this half, in art pixels; the body is inset 2 from the outer edge
+    const x = bottom && !right ? 2 : 0, w = bottom ? 14 : 16;
+    px(g, ox, 0x00a800, x, 0, w, 16);
+    if (right) px(g, ox, 0x006000, x + w - 6, 0, 4, 16);
+    else px(g, ox, 0x80f040, x + 3, 0, 3, 16);
+    px(g, ox, line, right ? x + w - 1 : x, 0, 1, 16);
+    if (!bottom) { px(g, ox, line, 0, 0, 16, 1); px(g, ox, line, 0, 15, 16, 1); }
+}
+
 /** The cloud sprite (32x32 pixel art), loaded in preloadAssets. */
 export const CLOUD_IMAGE = 'cloud_img';
 export const CLOUD_URL = 'assets/cloud.png';
@@ -123,25 +151,30 @@ export function generateWorldTextures(scene: Scene) {
     brickTile(g, FRAME_BRICK * TILE);
     slopeTile(g, FRAME_SLOPE_R * TILE, 1);
     slopeTile(g, FRAME_SLOPE_L * TILE, -1);
+    brickTile(g, FRAME_PLATFORM * TILE);
+    g.lineStyle(2, 0x000000).strokeRect(FRAME_PLATFORM * TILE + 1, 1, TILE - 2, TILE - 2);
+    itemTile(g, FRAME_ITEM * TILE, true);
+    itemTile(g, FRAME_ITEM_USED * TILE, false);
+    for (let k = 0; k < 4; k++) pipeTile(g, (FRAME_PIPE + k) * TILE, k % 2 === 1, k > 1);
     g.generateTexture('tiles', FRAME_COUNT * TILE, TILE);
     g.destroy();
 
-    // ---- Item box: teal crystal crate (gives a random power-up)
-    g = scene.add.graphics();
-    const line = 0x06262a, mark = 0xe8fcfc;
-    px(g, 0, line, 0, 0, 16, 16);
-    px(g, 0, 0x10a8a0, 1, 1, 14, 14);
-    px(g, 0, 0x78ece0, 1, 1, 14, 1); px(g, 0, 0x78ece0, 1, 1, 1, 14);
-    px(g, 0, 0x086860, 1, 14, 14, 1); px(g, 0, 0x086860, 14, 1, 1, 14);
-    [[2, 2], [13, 2], [2, 13], [13, 13]].forEach(([x, y]) => px(g, 0, line, x, y, 1, 1));
-    // diamond in the middle
-    for (let k = 0; k < 4; k++) px(g, 0, mark, 7 - k, 4 + k, 2 + k * 2, 1);
-    for (let k = 0; k < 4; k++) px(g, 0, mark, 4 + k, 8 + k, 8 - k * 2, 1);
-    px(g, 0, 0x10a8a0, 7, 7, 2, 2);
-    g.generateTexture('box', 32, 32);
-    g.clear();
+    // ---- Banana peel (20x20)
+    drawPixels(scene, 'banana', [
+        '....kk....',
+        '....kk....',
+        '...kyyk...',
+        '...kyyk...',
+        '..kyyyyk..',
+        '.kyyyyyyk.',
+        'kyyyyyyyyk',
+        'kyyk..kyyk',
+        'kyk....kyk',
+        '.k......k.',
+    ], { k: 0x5c3c00, y: 0xf8e020 }, 2);
 
     // ---- Checker (finish gate / HUD)
+    g = scene.add.graphics();
     g.fillStyle(0xfcfcfc).fillRect(0, 0, 16, 16);
     g.fillStyle(0x000000).fillRect(0, 0, 8, 8).fillRect(8, 8, 8, 8);
     g.generateTexture('checker', 16, 16);

@@ -76,8 +76,6 @@ export function corridor(c: Cursor, rng: Rng, len: number, ctx: GenContext, feat
         ['platforms', ctx.open && len >= 16 && !ctx.calm && d > 0.35 ? 4 : 0],
     ]);
     p.kind = `corridor:${theme}`;
-    const busy = new Set<number>();
-    const mark = (i: number, w: number) => { for (let k = i - 1; k <= i + w; k++) busy.add(k); };
 
     if (theme === 'dips') {
         for (const [i, w] of spots(rng, len, rng.int(1, 2), () => rng.int(3, 6), 5)) {
@@ -85,13 +83,11 @@ export function corridor(c: Cursor, rng: Rng, len: number, ctx: GenContext, feat
             const depth = rng.int(2, 4);
             p.air.push({ x0: a, y0: c.floor, x1: b, y1: c.floor + depth - 1 });
             p.spikes.push({ x0: a, y0: c.floor + depth, x1: b, y1: c.floor + depth });
-            mark(i, w);
         }
     } else if (theme === 'bumps') {
         for (const [i, w] of spots(rng, len, rng.int(1, 2), () => rng.int(1, 3), 6)) {
             const [a, b] = cols(c, i, w);
             p.fill.push({ x0: a, y0: c.floor - rng.int(1, 2), x1: b, y1: c.floor - 1 });
-            mark(i, w);
         }
     } else if (theme === 'pits') {
         const maxPit = 2 + Math.round(3 * d);
@@ -99,7 +95,6 @@ export function corridor(c: Cursor, rng: Rng, len: number, ctx: GenContext, feat
             const [a, b] = cols(c, i, w);
             p.air.push({ x0: a, y0: c.floor, x1: b, y1: c.floor + 2 });
             p.spikes.push({ x0: a, y0: c.floor + 3, x1: b, y1: c.floor + 3 });
-            mark(i, w);
         }
     } else if (theme === 'stalactites') {
         for (const [i, w] of spots(rng, len, rng.int(1, 3), () => rng.int(2, 4), 4)) {
@@ -116,13 +111,6 @@ export function corridor(c: Cursor, rng: Rng, len: number, ctx: GenContext, feat
             const [pa, pb] = cols(c, i, rng.int(2, 3));
             p.fill.push({ x0: pa, y0: c.floor, x1: pb, y1: c.floor });
         }
-        for (let k = 3; k <= len - 4; k++) busy.add(k);
-    }
-
-    if (len >= 10 && H >= 6 && rng.chance(0.4)) {
-        let i = Math.floor(len / 2);
-        while (busy.has(i) && i < len - 3) i++;
-        if (!busy.has(i)) p.boxes.push([colAt(c, i), c.floor - 2]);
     }
     return p;
 }
@@ -138,7 +126,6 @@ export function terrain(c: Cursor, rng: Rng, kind: string, segs: Seg[], ctx: Gen
     const H = ctx.open ? CORRIDOR_H : rng.int(6, 7);
     const p = newPlan(kind, c, ctx.open);
     let col = c.col, floor = c.floor;
-    const flats: [number, number][] = [];
     for (const seg of segs) {
         if (seg[0] === 'gap') {
             const [a, b] = cols({ col, floor, dir: c.dir }, 0, seg[1]);
@@ -148,7 +135,6 @@ export function terrain(c: Cursor, rng: Rng, kind: string, segs: Seg[], ctx: Gen
             switch (seg[0]) {
                 case 'flat':
                     p.air.push({ x0: col, y0: floor - H, x1: col, y1: floor - 1 });
-                    flats.push([col, floor]);
                     break;
                 case 'up': // slope tile sits on the old floor row's top; afterwards the floor is a row higher
                     p.slopes.push({ c: col, r: floor - 1, rise: c.dir });
@@ -168,10 +154,6 @@ export function terrain(c: Cursor, rng: Rng, kind: string, segs: Seg[], ctx: Gen
         p.length += seg[1];
     }
     p.next = { col, floor, dir: c.dir };
-    if (flats.length >= 3 && rng.chance(0.35)) {
-        const [bc, bf] = flats[Math.floor(flats.length / 2)];
-        p.boxes.push([bc, bf - 2]);
-    }
     return p;
 }
 

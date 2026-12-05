@@ -1,6 +1,6 @@
 import { PLAYER_H, PLAYER_W, TILE } from '../constants';
 import { Level, tileAt } from '../level/level';
-import { TILE_SOLID } from '../level/tiles';
+import { isSolidTile } from '../level/tiles';
 
 export const centre = (p: { x: number; y: number }) => ({ x: p.x + PLAYER_W / 2, y: p.y + PLAYER_H / 2 });
 
@@ -24,7 +24,7 @@ export function lineOfSight(level: Level, x0: number, y0: number, x1: number, y1
     const steps = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / (TILE / 3));
     for (let k = 1; k < steps; k++) {
         const x = x0 + (x1 - x0) * k / steps, y = y0 + (y1 - y0) * k / steps;
-        if (tileAt(level, Math.floor(x / TILE), Math.floor(y / TILE)) === TILE_SOLID) return false;
+        if (isSolidTile(tileAt(level, Math.floor(x / TILE), Math.floor(y / TILE)))) return false;
     }
     return true;
 }

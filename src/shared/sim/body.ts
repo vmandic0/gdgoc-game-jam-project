@@ -5,7 +5,7 @@ import {
     WALL_RUN_MIN_SPEED, WALL_SLIDE_ACCEL, WALL_UP_GRAVITY,
 } from '../constants';
 import { Level, tileAt } from '../level/level';
-import { slopeRise, TILE_SOLID, TILE_SPIKE } from '../level/tiles';
+import { isSolidTile, slopeRise, TILE_ITEM, TILE_SPIKE } from '../level/tiles';
 import type { MoveStats } from '../powerups/types';
 import type { Input } from './input';
 
@@ -39,6 +39,8 @@ export interface StepResult {
     onSpikes: boolean;
     /** hurt by spikes: touching them without immunity */
     spiked: boolean;
+    /** the power-up block the head hit this tick, if any */
+    hitBlock: { tx: number; ty: number } | null;
 }
 
 export function newBody(x: number, y: number, airJumps: number): Body {
@@ -52,11 +54,11 @@ export function newBody(x: number, y: number, airJumps: number): Body {
 const EPS = 1e-6;
 const approach = (v: number, target: number, step: number) =>
     v < target ? Math.min(v + step, target) : Math.max(v - step, target);
-const solid = (level: Level, tx: number, ty: number) => tileAt(level, tx, ty) === TILE_SOLID;
+const solid = (level: Level, tx: number, ty: number) => isSolidTile(tileAt(level, tx, ty));
 /** Heads bump into solid ground and into slopes (their underside is solid). */
 const blocksHead = (level: Level, tx: number, ty: number) => {
     const t = tileAt(level, tx, ty);
-    return t === TILE_SOLID || slopeRise(t) !== 0;
+    return isSolidTile(t) || slopeRise(t) !== 0;
 };
 
 /** Solid ground whose top is covered by a slope: never a floor, and never a wall for someone walking up that slope. */
@@ -229,6 +231,7 @@ export function stepBody(level: Level, p: Body, input: Input, stats: MoveStats):
     p.y += p.vy * DT;
     p.onGround = false;
     p.slope = 0;
+    let hitBlock: StepResult['hitBlock'] = null;
     if (p.vy >= 0) {
         // Stay glued to the ground when walking down slopes / steps (unless we just jumped).
         const glue = wasGround && !jump && !wallRun ? Math.abs(dx) + STEP_UP : 0;
@@ -247,7 +250,13 @@ export function stepBody(level: Level, p: Body, input: Input, stats: MoveStats):
     } else {
         const ty = Math.floor(p.y / TILE);
         const x0 = Math.floor(p.x / TILE), x1 = Math.floor((p.x + PLAYER_W - EPS) / TILE);
-        for (let tx = x0; tx <= x1; tx++) if (blocksHead(level, tx, ty)) { p.y = (ty + 1) * TILE; p.vy = 0; break; }
+        const centreCol = Math.floor((p.x + PLAYER_W / 2) / TILE);
+        for (let tx = x0; tx <= x1; tx++) {
+            if (!blocksHead(level, tx, ty)) continue;
+            p.y = (ty + 1) * TILE; p.vy = 0;
+            // Touching two blocks at once: the one over the middle of the head wins.
+            if (tileAt(level, tx, ty) === TILE_ITEM && (!hitBlock || tx === centreCol)) hitBlock = { tx, ty };
+        }
     }
     // Ran off the end of a slope: keep moving along it (an uphill ramp launches you).
     if (wasGround && !p.onGround && !jump && !wallRun && prevSlope !== 0) {
@@ -276,5 +285,5 @@ export function stepBody(level: Level, p: Body, input: Input, stats: MoveStats):
     for (let ty = sy0; ty <= sy1 && !onSpikes; ty++) {
         for (let tx = x0; tx <= x1; tx++) if (tileAt(level, tx, ty) === TILE_SPIKE) { onSpikes = true; break; }
     }
-    return { jump, landed, wallRun, onSpikes, spiked: onSpikes && !stats.spikeImmune };
+    return { jump, landed, wallRun, onSpikes, spiked: onSpikes && !stats.spikeImmune, hitBlock };
 }

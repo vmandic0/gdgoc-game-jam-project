@@ -34,22 +34,18 @@ export class CourseSelect extends Scene {
     create(data: CourseSelectData) {
         const mode = data.mode;
         const cx = MENU_W / 2;
-        backdrop(this, mode === 'single' ? 'TIME TRIAL' : 'LOCAL VERSUS');
-        const info = label(this, cx, 470, '', 12);
-        const keys = label(this, cx, 600, '', 10);
-
+        backdrop(this, mode === 'single' ? 'SINGLEPLAYER' : 'LOCAL MULTIPLAYER');
+        const info = label(this, cx, 470, '', 14, '#fce060');
         const refresh = () => {
             const lvl = LEVELS[this.levelIndex];
-            const best = !lvl.random ? bestTime(lvl.id, 0) : null;
-            info.setText(lvl.description + (mode === 'single' && best !== null ? `\n\nBEST: ${formatTime(best)}` : ''));
-            keys.setText(mode === 'single'
-                ? SOLO_KEYMAP.label
-                : LOCAL_KEYMAPS.map((k, i) => `${CHARACTERS[i].name.toUpperCase()}: ${k.label}`).join('\n'));
+            const best = mode === 'single' && !lvl.random ? bestTime(lvl.id, 0) : null;
+            info.setText(best !== null ? `BEST: ${formatTime(best)}` : '');
         };
 
         const items = [
             {
                 kind: 'choice' as const, label: 'COURSE', value: () => LEVELS[this.levelIndex].name.toUpperCase(),
+                hint: () => LEVELS[this.levelIndex].description,
                 change: (d: -1 | 1) => { this.levelIndex = (this.levelIndex + d + LEVELS.length) % LEVELS.length; refresh(); },
             },
             {

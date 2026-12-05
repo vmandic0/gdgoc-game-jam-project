@@ -6,8 +6,8 @@ import { Scene } from 'phaser';
  * frame 0 idle, 1-2 run, 3 jump, 4 wall slide (wall on the right).
  */
 
-export const PIXEL_FRAME_W = 26;
-export const PIXEL_FRAME_H = 40;
+export const PIXEL_FRAME_W = 39;
+export const PIXEL_FRAME_H = 60;
 export const PIXEL_ANIMS = {
     idle: { frames: [0] },
     run: { frames: [1, 2], fps: 10 },
@@ -73,7 +73,7 @@ export function generatePixelRunner(scene: Scene, key: string, main: number) {
     const frames = [
         [...TOP, ...LEGS.idle], [...TOP, ...LEGS.run0], [...TOP, ...LEGS.run1], [...TOP, ...LEGS.jump], WALL,
     ];
-    const scale = 2;
+    const scale = 3;
     const g = scene.add.graphics();
     frames.forEach((rows, f) => rows.forEach((row, y) => [...row].forEach((ch, x) => {
         const c = palette[ch];

@@ -2,11 +2,12 @@ import { Scene } from 'phaser';
 import { PLAYER_H, PLAYER_W } from '../../shared/constants';
 import type { GameEvent, PlayerState } from '../../shared/sim';
 import type { Vec } from '../session/MatchSession';
+import type { CameraRig } from './CameraRig';
 import type { RunnerView } from './RunnerView';
 
 /** Particles and screen effects. Purely cosmetic. */
 export class Effects {
-    constructor(private scene: Scene) {}
+    constructor(private scene: Scene, private rig: CameraRig) {}
 
     puff(x: number, y: number, n: number, spreadX: number, spreadY: number) {
         for (let k = 0; k < n; k++) {
@@ -20,7 +21,6 @@ export class Effects {
 
     /** Effects for a simulation event; `pos` = where each runner is drawn now. */
     onEvent(e: GameEvent, players: readonly PlayerState[], pos: readonly Vec[]) {
-        const cam = this.scene.cameras.main;
         switch (e.type) {
             case 'jump': {
                 const p = players[e.player], at = pos[e.player];
@@ -35,14 +35,30 @@ export class Effects {
                 this.puff(at.x + PLAYER_W / 2, at.y + PLAYER_H, 4, 36, 8);
                 break;
             }
-            case 'swap': cam.flash(180, 255, 255, 255); break;
-            case 'die': cam.shake(300, 0.012); break;
+            case 'swap':
+                for (const i of [e.player, e.other]) this.rig.cameraOf(i)?.flash(180, 255, 255, 255);
+                break;
+            case 'die': this.rig.cameraOf(e.player)?.shake(300, 0.012); break;
+            case 'slip': {
+                const at = pos[e.player];
+                this.puff(at.x + PLAYER_W / 2, at.y + PLAYER_H, 10, 80, 20);
+                break;
+            }
+            case 'hook': this.rope(e.a, e.b); break;
             case 'respawn': {
                 const at = pos[e.player];
                 this.puff(at.x + PLAYER_W / 2, at.y + PLAYER_H / 2, 10, 60, 60);
                 break;
             }
         }
+    }
+
+    /** The hook's rope, fading out as the two are yanked together. */
+    private rope(a: Vec, b: Vec) {
+        const g = this.scene.add.graphics().setDepth(200);
+        g.lineStyle(7, 0x1c0a02).lineBetween(a.x, a.y, b.x, b.y);
+        g.lineStyle(3, 0xe8e8e8).lineBetween(a.x, a.y, b.x, b.y);
+        this.scene.tweens.add({ targets: g, alpha: 0, duration: 450, onComplete: () => g.destroy() });
     }
 
     /** Continuous effects, once per simulation tick: wall-slide sparks, speed trails. */

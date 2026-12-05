@@ -1,22 +1,22 @@
 import type { DesignedLevelDef } from '../designedLevel';
 
 /**
- * Example hand-made level. Edit the map directly: see the legend in designedLevel.ts.
- * Route: run right over a spike pit, climb the shaft, run left along the top,
- * drop down the left shaft, then run right to the finish (F).
+ * The tutorial, and an example hand-made level. Edit the map directly: see the legend in
+ * designedLevel.ts. Route: run right over a spike pit, climb the shaft, run left along the
+ * top (jump the pipe), drop down the left shaft, then run right to the finish (F).
  */
 export const trainingGrounds: DesignedLevelDef = {
     id: 'training-grounds',
     name: 'Training Grounds',
-    description: 'A short hand-made course: pit, climb, drop, finish.',
+    description: 'Tutorial: learn the controls on a short course.',
     rows: [
         '################################################################',
         '################################################################',
         '#####...............................############################',
+        '#####..................=Q=Q=........############################',
         '#####...............................############################',
-        '#####.....................?.........############################',
-        '#####...............................############################',
-        '#####...............................############################',
+        '#####........PP.....................############################',
+        '#####........PP.....................############################',
         '#####.....##########....#######.....############################',
         '#####.....##########....#######.....############################',
         '#####.....##########^^^^#######.....############################',
@@ -32,7 +32,7 @@ export const trainingGrounds: DesignedLevelDef = {
         '###############################.....############################',
         '#################################...############################',
         '##..................................############################',
-        '##................?.................############################',
+        '##......................=Q=Q=.......############################',
         '##..................................############################',
         '##...................##.............############################',
         '##.S.S.S.S...........##.............############################',
@@ -40,5 +40,14 @@ export const trainingGrounds: DesignedLevelDef = {
         '##############...###############################################',
         '##############^^^###############################################',
         '################################################################',
+    ],
+    signs: [
+        { c: 7, r: 22, text: 'A D / ARROWS: MOVE\nW / UP / SPACE: JUMP\n(JUMP AGAIN IN THE AIR)', localText: 'RED: A D move, W jump\nGREEN: ARROWS move, UP jump' },
+        { c: 17, r: 23, text: 'JUMP OVER THE SPIKES' },
+        { c: 27, r: 20, text: 'HIT ? BLOCKS WITH YOUR HEAD\nE: USE ITEM', localText: 'HIT ? BLOCKS WITH YOUR HEAD\nITEM: RED E, GREEN ENTER' },
+        { c: 33, r: 13, text: 'JUMP\nOFF THE\nWALLS' },
+        { c: 17, r: 3, text: 'JUMP THE PIPE' },
+        { c: 8, r: 10, text: 'S / DOWN:\nDROP FAST', localText: 'RED S, GREEN DOWN:\nDROP FAST' },
+        { c: 13, r: 12, text: 'ESC: PAUSE   F: FULLSCREEN' },
     ],
 };

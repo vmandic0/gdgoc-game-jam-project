@@ -3,7 +3,7 @@ import { characterById, CHARACTERS } from '../src/shared/characters';
 import { MAX_INPUT_QUEUE, MAX_PLAYERS, SNAPSHOT_EVERY_TICKS } from '../src/shared/constants';
 import { buildLevel, Level, levelEntry } from '../src/shared/level';
 import type { ClientMsg, LobbyPlayer, ServerMsg } from '../src/shared/net';
-import { createMatch, decodeInput, GameEvent, Input, MatchState, NO_INPUT, rulesFor, stepMatch } from '../src/shared/sim';
+import { createMatch, decodeInput, GameEvent, Input, MatchState, NO_INPUT, retire, rulesFor, stepMatch } from '../src/shared/sim';
 
 /** One connected player in a room. */
 interface Member {
@@ -25,6 +25,8 @@ export class Room {
     host = 0;
     levelId = 'random';
     private match: { state: MatchState; level: Level; events: GameEvent[] } | null = null;
+    /** open character-trade questions (by member, so they survive index shifts) */
+    private swaps: { from: Member; to: Member }[] = [];
 
     constructor(readonly code: string, private readonly onEmpty: (room: Room) => void) {}
 
@@ -48,7 +50,9 @@ export class Room {
     leave(socket: WebSocket) {
         const i = this.members.findIndex(m => m.socket === socket);
         if (i < 0) return;
+        this.cancelSwaps(this.members[i], `${this.members[i].name} left.`);
         if (this.match) {
+            retire(this.match.state, i);
             // Keep the slot so player indices stay stable; the runner just stops moving.
             this.members[i].socket = null;
             this.members[i].queue = [];
@@ -79,10 +83,50 @@ export class Room {
             case 'start':
                 if (i === this.host && !this.match) this.start(socket);
                 break;
+            case 'restart':
+                if (i === this.host && this.match) {
+                    if (this.size < 2) this.send(socket, { t: 'error', message: 'Need at least 2 players.' });
+                    else { this.match = null; this.start(socket); }
+                }
+                break;
+            case 'swapRequest':
+                if (!this.match) this.requestSwap(me, this.members[msg.target]);
+                break;
+            case 'swapReply':
+                if (!this.match) this.replySwap(me, !!msg.accept);
+                break;
             case 'backToLobby':
                 if (i === this.host && this.match?.state.phase === 'over') this.endMatch();
                 break;
         }
+    }
+
+    private requestSwap(from: Member, to: Member | undefined) {
+        if (!to || to === from || !to.socket) return;
+        const fail = (message: string) => this.send(from.socket, { t: 'swapResult', ok: false, message });
+        if (this.swaps.some(s => s.from === from)) return fail('You already asked for a swap.');
+        if (this.swaps.some(s => s.to === to || s.from === to || s.to === from)) return fail('Another swap is pending.');
+        this.swaps.push({ from, to });
+        this.send(to.socket, { t: 'swapAsk', name: from.name, character: from.character });
+    }
+
+    private replySwap(to: Member, accept: boolean) {
+        const k = this.swaps.findIndex(s => s.to === to);
+        if (k < 0) return;
+        const [{ from }] = this.swaps.splice(k, 1);
+        if (accept) [from.character, to.character] = [to.character, from.character];
+        this.send(from.socket, { t: 'swapResult', ok: accept, message: `${to.name} ${accept ? 'accepted' : 'declined'} the swap.` });
+        if (accept) this.broadcastLobby();
+    }
+
+    /** Drop open swaps involving `member` (or all of them), counting them as declined. */
+    private cancelSwaps(member: Member | null, message: string) {
+        this.swaps = this.swaps.filter(({ from, to }) => {
+            if (member && from !== member && to !== member) return true;
+            if (from !== member) this.send(from.socket, { t: 'swapResult', ok: false, message });
+            if (to !== member) this.send(to.socket, { t: 'swapCancel' });
+            return false;
+        });
     }
 
     private start(hostSocket: WebSocket) {
@@ -90,6 +134,7 @@ export class Room {
         // Drop slots of people who left while in the lobby
         for (let k = this.members.length - 1; k >= 0; k--) if (!this.members[k].socket) this.members.splice(k, 1);
         this.host = Math.max(0, this.members.findIndex(m => m.socket === hostSocket));
+        this.cancelSwaps(null, 'Race started: swap declined.');
         const seed = (Math.random() * 2 ** 31) >>> 0;
         const level = buildLevel(this.levelId, seed);
         const players = this.members.map(m => ({ name: m.name, character: m.character }));

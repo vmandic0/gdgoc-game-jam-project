@@ -23,12 +23,17 @@ Phaser 4 + TypeScript + Vite in the browser, and a small Node WebSocket server f
 
 | Mode | Players | How it works |
 |---|---|---|
-| Single player | 1 | Time trial. Dying puts you back on the last safe ground. Best times are saved per course. |
-| Local versus | 2, one keyboard | Shared camera follows the leader; fall off screen or hit spikes and you're out. |
+| Singleplayer | 1 | Time trial. Dying puts you back on the last safe ground. Best times are saved per course. |
+| Local multiplayer | 2, one keyboard | Split screen. The elimination zone follows the leader; fall out of it or hit spikes and you're out. |
 | Online | 2-4, different computers | Same rules. One player creates a room and shares the 4-letter code; others join. The host picks the course and starts. |
 
-Controls: single player / online use arrows or WASD (jump: Up / W / Space,
-drop / fast-fall: Down / S, item: E). Local versus layouts are in `src/game/input/keymaps.ts`. F = fullscreen.
+After someone finishes, the zone moves to the next runner and the others race on for 2nd, 3rd
+and 4th (at most 60 s). ESC opens the pause menu (offline it freezes the race). In an online
+lobby, click the icon above another runner to ask to swap characters.
+
+Name and character are set in Options. Controls are taught in the Training Grounds course:
+single player / online use arrows or WASD (jump: Up / W / Space, drop / fast-fall: Down / S,
+item: E). Local multiplayer layouts are in `src/game/input/keymaps.ts`. F = fullscreen.
 
 ## Running it
 
@@ -74,7 +79,7 @@ Everything is in `src/shared/level/`. You never touch the game code to add level
 
 - **Hand-made full level**: copy `designed/trainingGrounds.ts`, draw the map in ASCII, list it
   in `designed/index.ts`. It shows up in the course list. Legend: `#` ground, `.` air, `^` spikes,
-  `/` and `\` 45 degree slopes (put `#` under them), `?` item box spot, `S` spawn (up to 4),
+  `/` and `\` 45 degree slopes (put `#` under them), `=` brick, `Q` power-up block, `P` pipe, `S` spawn (up to 4),
   `F` finish area. The racing line (used for who's leading,
   the progress bar and the camera) is computed automatically from S to F.
 - **Reusable piece (prefab)**: copy a file in `prefabs/`, draw it with entrance `A` and exit `B`,
@@ -98,7 +103,7 @@ and 50 random courses can be finished with the real physics.
 `src/shared/powerups/catalog.ts`: each power-up is one object. Timed ones change movement stats
 for a while (`modifyStats`, e.g. speed, jump height, extra air jump, spike immunity); instant
 ones do something to the match (`activate`, e.g. swap with the runner ahead). `weight` sets how
-often item boxes give it; `multiplayerOnly` keeps it out of time trials. Its icon goes in
+often power-up blocks give it; `multiplayerOnly` keeps it out of time trials. Its icon goes in
 `src/game/assets/powerupArt.ts` (pixel glyph or PNG).
 
 | Power-up | Effect |
@@ -111,8 +116,12 @@ often item boxes give it; `multiplayerOnly` keeps it out of time trials. Its ico
 | Feather | low gravity, 6 s |
 | Swap | trade places with the runner just ahead (versus only) |
 | Shockwave | everyone ahead of you is slowed for 2.5 s (versus only) |
+| Banana | thrown the way you hold (or face); others slip and slow down (versus only) |
+| Hook | latches onto the nearest runner in sight; you both end up half way between (versus only) |
 
-Every item box spot holds one box per runner, stacked upwards, so everyone can grab one.
+Power-ups come from `?` blocks: hit one from below with your head (it refills after 4 s).
+Random courses get platforms of 2-5 blocks, 1/5 to 3/5 of them power-up blocks, plus 2x2 pipes
+to jump over (`src/shared/level/decorate.ts`).
 
 ## Character art
 
@@ -120,7 +129,7 @@ Every item box spot holds one box per runner, stacked upwards, so everyone can g
 pixel runner in its colour. To use your own art, put a sprite sheet in
 `public/assets/characters/` and fill in that character's entry: frame size, which frames make
 idle / run / jump / fall / wall, scale, and how many empty pixels are below the feet. The
-hitbox stays 22x36 regardless of the art.
+hitbox stays 28x60 regardless of the art.
 
 ## Online: how it works
 
