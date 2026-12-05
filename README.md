@@ -28,7 +28,7 @@ Phaser 4 + TypeScript + Vite in the browser, and a small Node WebSocket server f
 | Online | 2-4, different computers | Same rules. One player creates a room and shares the 4-letter code; others join. The host picks the course and starts. |
 
 Controls: single player / online use arrows or WASD (jump: Up / W / Space, sprint: Shift,
-item: Down / S). Local versus layouts are in `src/game/input/keymaps.ts`. F = fullscreen.
+drop / fast-fall: Down / S, item: E / Q / Enter). Local versus layouts are in `src/game/input/keymaps.ts`. F = fullscreen.
 
 ## Running it
 

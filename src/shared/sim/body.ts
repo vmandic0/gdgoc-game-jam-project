@@ -1,5 +1,5 @@
 import {
-    AIR_ACCEL, AIR_FRICTION, COYOTE_TICKS, DT, GRAVITY, GROUND_ACCEL, GROUND_FRICTION, JUMP_BUFFER_TICKS,
+    AIR_ACCEL, AIR_FRICTION, COYOTE_TICKS, DT, FAST_FALL_SPEED, GRAVITY, GROUND_ACCEL, GROUND_FRICTION, JUMP_BUFFER_TICKS,
     JUMP_CUT, MAX_FALL_SPEED, MAX_SPEED, OVERSPEED_DECAY, PLAYER_H, PLAYER_W, SLOPE_FRICTION, SLOPE_GRAVITY,
     SLOPE_JUMP_CARRY, SLOPE_LAND_CARRY, STEP_UP, TILE, WALL_COYOTE_TICKS, WALL_JUMP_LOCK_TICKS,
     WALL_RUN_MIN_SPEED, WALL_SLIDE_ACCEL, WALL_UP_GRAVITY,
@@ -100,6 +100,7 @@ function findGround(level: Level, x: number, fromSolid: number, fromSlope: numbe
  * Momentum: speed above your normal top speed (from running downhill, dashes...) only bleeds
  * off slowly while you keep holding that direction. Slopes pull you down them; jumping off an
  * uphill slope adds height; running into a wall fast turns the speed into running up it.
+ * Fast-falling (down in the air) onto a slope turns the drop into downhill speed.
  */
 export function stepBody(level: Level, p: Body, input: Input, stats: MoveStats): StepResult {
     let jump: JumpKind | null = null;
@@ -168,10 +169,15 @@ export function stepBody(level: Level, p: Body, input: Input, stats: MoveStats):
     if (p.vy >= 0) p.jumpHeld = false;
 
     // --- Gravity; on a wall: keep rising on momentum, grab, then slide ever faster ---
+    // Holding down in the air drops you straight to the ground (on a wall: skip the grab).
+    const fastFall = input.down && !p.onGround && !jump && p.wallDir === 0;
     if (p.wallDir !== 0) {
         if (p.vy < 0) p.vy += gravity * WALL_UP_GRAVITY * DT;
-        else if (p.wallStick < stats.wallStickTicks) { p.vy = 0; p.wallStick++; }
+        else if (p.wallStick < stats.wallStickTicks && !input.down) { p.vy = 0; p.wallStick++; }
         else p.vy = Math.min(p.vy + WALL_SLIDE_ACCEL * stats.gravityScale * DT, stats.wallSlideMax);
+    } else if (fastFall) {
+        p.vy = Math.max(p.vy, FAST_FALL_SPEED);
+        p.jumpHeld = false;
     } else {
         p.vy = Math.min(p.vy + gravity * DT, MAX_FALL_SPEED);
     }

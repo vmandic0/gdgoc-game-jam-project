@@ -33,6 +33,8 @@ export const DOUBLE_JUMP_VELOCITY = 650;
 export const AIR_JUMPS = 1;                // refilled on ground / wall
 export const JUMP_CUT = 0.45;              // release jump early = shorter hop
 export const MAX_FALL_SPEED = 1000;
+/** Hold down in the air: drop straight at this speed (land on a slope with it for a burst of speed). */
+export const FAST_FALL_SPEED = 1400;
 export const COYOTE_TICKS = 6;
 export const JUMP_BUFFER_TICKS = 7;
 
