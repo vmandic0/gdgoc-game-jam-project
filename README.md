@@ -38,6 +38,29 @@ Name and character are set in Options. Controls are taught in the Training Groun
 single player / online use arrows or WASD (jump: Up / W, drop / fast-fall: Down / S,
 item: E). Local multiplayer layouts are in `src/game/input/keymaps.ts`. P = pause, F = fullscreen (ESC leaves it).
 
+## Shop (Payten test payments)
+
+SHOP in the main menu sells one colour skin per character. Test mode only: no real money.
+
+1. The game server asks Payten for a session token and sends the player to Payten's hosted
+   payment page; card numbers never touch the game.
+2. Payten posts the result to `/pay/return`. The server checks the `sdSha512` signature, then
+   confirms with `QUERYTRANSACTION` (approved, right amount) before handing out the skin, once.
+   Orders whose redirect got lost are checked again the next time the shop opens.
+3. "Save my card" keeps the card at Payten; the server stores only its token, and the next
+   skin can be bought with one click after a confirmation (cardholder-initiated).
+
+Buying needs a name and PIN (Options), so it needs the Firebase setup below. Put the Payten
+test parameters in `.env` (see `.env.example`); never in a `VITE_` variable. Purchases are kept
+in Firestore if `FIREBASE_SERVICE_ACCOUNT` is set, otherwise in `.data/shop.json`.
+
+The gateway is the hackathon test environment (API user and test card are in Payten's CIT/MIT
+guide). `PAYTEN_SECRET_KEY` is optional: without it results aren't signature-checked and only the
+server-to-server `QUERYTRANSACTION` confirmation counts.
+
+Run it with `npm run lan` and open http://localhost:8787 (the shop lives on the game server).
+Code: `server/shop/`, `src/shared/skins.ts` (catalog and prices), `src/game/scenes/Shop.ts`.
+
 ## Running it
 
 ```bash

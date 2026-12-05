@@ -75,7 +75,7 @@ export async function claimName(name: string, pin: string): Promise<string | nul
     }
 }
 
-async function idToken(a: Account): Promise<string> {
+export async function idToken(a: Account): Promise<string> {
     const r = await call(`${TOKEN}?key=${KEY}`, {
         method: 'POST', body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: a.refreshToken }),
     });

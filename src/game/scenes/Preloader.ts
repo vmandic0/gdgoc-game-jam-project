@@ -2,6 +2,7 @@ import { Scene } from 'phaser';
 import { FONT } from '../assets/generated';
 import { buildAssets, preloadAssets } from '../assets/loader';
 import { preloadAudio, startMusic } from '../audio';
+import { takePaymentResult } from '../shop/api';
 
 export class Preloader extends Scene {
     constructor() { super('Preloader'); }
@@ -23,7 +24,9 @@ export class Preloader extends Scene {
         }).setOrigin(0.5);
         this.tweens.add({ targets: prompt, alpha: 0.3, duration: 600, yoyo: true, repeat: -1 });
 
-        const go = () => this.scene.start('MainMenu');
+        // Back from Payten's payment page? Go straight to the shop with the outcome.
+        const paid = takePaymentResult();
+        const go = () => (paid ? this.scene.start('Shop', { result: paid }) : this.scene.start('MainMenu'));
         this.input.once('pointerdown', go);
         this.input.keyboard?.once('keydown', go);
     }

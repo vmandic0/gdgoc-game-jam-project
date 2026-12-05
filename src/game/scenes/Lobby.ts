@@ -4,8 +4,10 @@ import { MAX_PLAYERS, MENU_W } from '../../shared/constants';
 import { levelEntry, LEVELS } from '../../shared/level';
 import { characterAnim, characterTexture } from '../assets/characterArt';
 import { powerUpTexture } from '../assets/powerupArt';
+import { account, idToken } from '../leaderboard/api';
 import { net } from '../net/NetClient';
 import { OnlineSession } from '../session/OnlineSession';
+import { worn } from '../shop/wardrobe';
 import { backdrop, label } from '../ui/backdrop';
 import { confirmDialog, Dialog, dialog } from '../ui/dialog';
 import { MenuList } from '../ui/MenuList';
@@ -70,6 +72,15 @@ export class Lobby extends Scene {
         ];
         this.events.once('shutdown', () => offs.forEach(o => o()));
         this.render();
+        void this.wearSkins();
+    }
+
+    /** Show others the skins you wear (the server checks you own them). */
+    private async wearSkins() {
+        const a = account();
+        if (!a || !worn().length) return;
+        try { net.send({ t: 'wear', token: await idToken(a), skins: worn() }); }
+        catch (e) { console.warn('shop:', e); }
     }
 
     private get isHost() { return this.lobby.you === this.lobby.host; }
@@ -101,7 +112,7 @@ export class Lobby extends Scene {
             const p = l.players[i];
             slot.swap.setVisible(!!p && i !== l.you && p.connected);
             if (!p) { slot.sprite.setVisible(false); slot.name.setText('waiting...').setColor('#7c7c7c'); return; }
-            slot.sprite.setVisible(true).play(characterAnim(p.character, 'idle'), true);
+            slot.sprite.setVisible(true).play(characterAnim(p.skin ?? p.character, 'idle'), true);
             const tags = [i === l.host ? 'HOST' : '', i === l.you ? 'YOU' : ''].filter(Boolean).join(' ');
             slot.name.setText(`${p.name.toUpperCase()}\n${tags}`).setColor(hex(characterById(p.character).color));
         });

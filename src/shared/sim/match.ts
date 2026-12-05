@@ -15,11 +15,12 @@ import type { Input } from './input';
 import { centre, updateProgress } from './progress';
 import type { Rules } from './rules';
 
-export interface PlayerInfo { name: string; character: string; }
+export interface PlayerInfo { name: string; character: string; /** bought look, see shared/skins */ skin?: string; }
 
 export interface PlayerState extends Body {
     name: string;
     character: string;
+    skin?: string;
     alive: boolean;
     finished: boolean;
     /** tick of the race (after the countdown) when this runner finished, or -1 */

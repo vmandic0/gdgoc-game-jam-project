@@ -5,6 +5,7 @@ import { LEVELS } from '../../shared/level';
 import { formatTime, GameMode } from '../../shared/sim';
 import { LOCAL_KEYMAPS, SOLO_KEYMAP } from '../input/keymaps';
 import { LocalSession } from '../session/LocalSession';
+import { myLook } from '../shop/wardrobe';
 import { bestTime } from '../storage/bestTimes';
 import { getProfile } from '../storage/profile';
 import { backdrop, label } from '../ui/backdrop';
@@ -18,10 +19,10 @@ const randomSeed = () => (Math.random() * 2 ** 31) >>> 0;
 export function makeLocalSession(mode: GameMode, levelId: string, seed: number) {
     if (mode === 'single') {
         const profile = getProfile();
-        return new LocalSession('single', levelId, seed, [{ name: profile.name, character: profile.character, keys: SOLO_KEYMAP }]);
+        return new LocalSession('single', levelId, seed, [{ name: profile.name, character: profile.character, skin: myLook(profile.character), keys: SOLO_KEYMAP }]);
     }
     return new LocalSession('local', levelId, seed, LOCAL_KEYMAPS.map((keys, i) => ({
-        name: CHARACTERS[i].name, character: CHARACTERS[i].id, keys,
+        name: CHARACTERS[i].name, character: CHARACTERS[i].id, skin: myLook(CHARACTERS[i].id), keys,
     })));
 }
 

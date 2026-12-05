@@ -68,7 +68,7 @@ export class Game extends Scene {
         this.rig = new CameraRig(this, lvl, locals);
         this.world = new WorldView(this, lvl, this.rig.cameras, this.session.mode === 'local');
         // Draw local players on top, first player topmost.
-        this.runners = s.players.map((p, i) => new RunnerView(this, p.character, p.name, 100 - i));
+        this.runners = s.players.map((p, i) => new RunnerView(this, p.character, p.name, 100 - i, p.skin));
         this.fx = new Effects(this, this.rig);
 
         const best = this.session.mode === 'single' ? bestTime(this.session.levelId, this.session.seed) : null;

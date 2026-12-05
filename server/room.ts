@@ -3,6 +3,7 @@ import { characterById, CHARACTERS } from '../src/shared/characters';
 import { MAX_INPUT_QUEUE, MAX_PLAYERS, SNAPSHOT_EVERY_TICKS } from '../src/shared/constants';
 import { buildLevel, Level, levelEntry, withStartPlatforms } from '../src/shared/level';
 import type { ClientMsg, LobbyPlayer, ServerMsg } from '../src/shared/net';
+import { skinFor } from '../src/shared/skins';
 import { createMatch, decodeInput, GameEvent, Input, MatchState, NO_INPUT, retire, rulesFor, stepMatch } from '../src/shared/sim';
 
 /** One connected player in a room. */
@@ -10,6 +11,8 @@ interface Member {
     socket: WebSocket | null;
     name: string;
     character: string;
+    /** skins they own and want to wear */
+    skins: string[];
     /** inputs received but not yet simulated */
     queue: [number, Input][];
     lastInput: Input;
@@ -42,9 +45,21 @@ export class Room {
             character = CHARACTERS.find(c => !taken.has(c.id))!.id;
         }
         const clean = name.replace(/[^\w \-]/g, '').trim().slice(0, 12) || characterById(character).name;
-        this.members.push({ socket, name: clean, character, queue: [], lastInput: NO_INPUT, ack: 0 });
+        this.members.push({ socket, name: clean, character, skins: [], queue: [], lastInput: NO_INPUT, ack: 0 });
         this.broadcastLobby();
         return this.members.length - 1;
+    }
+
+    wear(socket: WebSocket, skins: string[]) {
+        const me = this.members.find(m => m.socket === socket);
+        if (!me) return;
+        me.skins = skins;
+        if (!this.match) this.broadcastLobby();
+    }
+
+    /** What others see of a member: the skin follows whichever character they have now. */
+    private info(m: Member) {
+        return { name: m.name, character: m.character, skin: skinFor(m.character, m.skins) };
     }
 
     leave(socket: WebSocket) {
@@ -136,7 +151,7 @@ export class Room {
         this.host = Math.max(0, this.members.findIndex(m => m.socket === hostSocket));
         this.cancelSwaps(null, 'Race started: swap declined.');
         const seed = (Math.random() * 2 ** 31) >>> 0;
-        const players = this.members.map(m => ({ name: m.name, character: m.character }));
+        const players = this.members.map(m => this.info(m));
         const level = withStartPlatforms(buildLevel(this.levelId, seed), players.length);
         const state = createMatch(level, players, rulesFor('online', players.length), seed);
         this.match = { state, level, events: [] };
@@ -176,7 +191,7 @@ export class Room {
     }
 
     private broadcastLobby() {
-        const players: LobbyPlayer[] = this.members.map(m => ({ name: m.name, character: m.character, connected: !!m.socket }));
+        const players: LobbyPlayer[] = this.members.map(m => ({ ...this.info(m), connected: !!m.socket }));
         this.members.forEach((m, you) => this.send(m.socket, {
             t: 'lobby', code: this.code, you, host: this.host, players, levelId: this.levelId, inMatch: this.inMatch,
         }));

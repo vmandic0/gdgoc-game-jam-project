@@ -28,3 +28,8 @@ CLAUDE.md
 *.sln
 *.sw?
 build
+
+# shop secrets and local purchase data
+serviceAccount*.json
+*-firebase-adminsdk-*.json
+.data/

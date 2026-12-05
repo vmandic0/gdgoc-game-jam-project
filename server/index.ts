@@ -5,6 +5,7 @@
  *   npm run server          (dev: build + run on :8787)
  *   PORT=10000 node build/server.cjs
  */
+import './env';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
@@ -13,6 +14,8 @@ import { WebSocket, WebSocketServer } from 'ws';
 import { STEP_MS } from '../src/shared/constants';
 import { ClientMsg, isValidRoomCode, PROTOCOL_VERSION, ROOM_CODE_CHARS, ROOM_CODE_LENGTH, ServerMsg } from '../src/shared/net';
 import { Room } from './room';
+import { publicUrl } from './shop/config';
+import { createShop } from './shop/shop';
 
 const PORT = Number(process.env.PORT ?? 8787);
 const STATIC_DIR = resolve(process.env.STATIC_DIR ?? 'dist');
@@ -24,9 +27,12 @@ const MIME: Record<string, string> = {
     '.ico': 'image/x-icon', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav',
 };
 
+const shop = createShop(publicUrl(PORT));
+
 const http = createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://x');
     if (url.pathname === '/health') { res.writeHead(200, { 'content-type': 'text/plain' }).end('ok'); return; }
+    if (shop.handle(req, res, url.pathname)) return;
     let file = normalize(join(STATIC_DIR, decodeURIComponent(url.pathname)));
     if (!file.startsWith(STATIC_DIR)) { res.writeHead(403).end(); return; }
     if (!existsSync(file) || statSync(file).isDirectory()) file = join(STATIC_DIR, 'index.html');
@@ -78,6 +84,14 @@ wss.on('connection', ws => {
                 return;
             }
             roomOf.set(ws, target);
+            return;
+        }
+        if (msg.t === 'wear') {
+            // Only skins this player really owns show up for the others.
+            const worn = Array.isArray(msg.skins) ? msg.skins.map(String) : [];
+            shop.ownedBy(String(msg.token ?? ''))
+                .then(owned => room?.wear(ws, worn.filter(id => owned.includes(id))))
+                .catch(e => console.warn('shop: wear:', e.message));
             return;
         }
         room?.handle(ws, msg);

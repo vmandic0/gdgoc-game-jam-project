@@ -17,3 +17,16 @@ services:
         sync: false
       - key: VITE_FIREBASE_PROJECT_ID
         sync: false
+      # Shop: Payten test parameters and the Firebase service account JSON (see .env.example)
+      - key: PAYTEN_MERCHANT
+        sync: false
+      - key: PAYTEN_MERCHANT_USER
+        sync: false
+      - key: PAYTEN_MERCHANT_PASSWORD
+        sync: false
+      - key: PAYTEN_SECRET_KEY
+        sync: false
+      - key: PAYTEN_ORDER_PREFIX
+        sync: false
+      - key: FIREBASE_SERVICE_ACCOUNT
+        sync: false
