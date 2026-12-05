@@ -1,6 +1,6 @@
 import { Scene } from 'phaser';
 import { characterById } from '../../shared/characters';
-import { VIEW_H, VIEW_W } from '../../shared/constants';
+import { MENU_H, MENU_W, VIEW_H, VIEW_W } from '../../shared/constants';
 import { powerUp } from '../../shared/powerups';
 import type { GameEvent } from '../../shared/sim';
 import { net } from '../net/NetClient';
@@ -39,6 +39,9 @@ export class Game extends Scene {
         this.session = data.session;
         this.ending = false;
         this.lastTick = -1;
+        // Races render at a larger size (zoomed out, still pixel-exact); menus get theirs back after.
+        this.scale.setGameSize(VIEW_W, VIEW_H);
+        this.events.once('shutdown', () => this.scale.setGameSize(MENU_W, MENU_H));
         const s = this.session.state;
         const lvl = this.session.level;
 

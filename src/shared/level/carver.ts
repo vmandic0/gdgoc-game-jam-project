@@ -211,7 +211,7 @@ export function gridToLevel(
             minY = Math.min(minY, y); maxY = Math.max(maxY, y);
         }
     }
-    const padX = 24, padY = 16; // > half the view, so the camera never sees past the edge
+    const padX = 32, padY = 20; // padX > half the view width, so the camera never sees past the sides
     const ox = minX - padX, oy = meta.top ?? minY - padY;
     const cols = maxX - minX + 1 + padX * 2, rows = maxY - oy + 1 + padY;
     const out = new Uint8Array(cols * rows).fill(TILE_SOLID);

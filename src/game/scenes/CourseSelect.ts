@@ -1,6 +1,6 @@
 import { Scene } from 'phaser';
 import { CHARACTERS } from '../../shared/characters';
-import { VIEW_W } from '../../shared/constants';
+import { MENU_W } from '../../shared/constants';
 import { LEVELS } from '../../shared/level';
 import { formatTime, GameMode } from '../../shared/sim';
 import { LOCAL_KEYMAPS, SOLO_KEYMAP } from '../input/keymaps';
@@ -33,7 +33,7 @@ export class CourseSelect extends Scene {
 
     create(data: CourseSelectData) {
         const mode = data.mode;
-        const cx = VIEW_W / 2;
+        const cx = MENU_W / 2;
         backdrop(this, mode === 'single' ? 'TIME TRIAL' : 'LOCAL VERSUS');
         const info = label(this, cx, 470, '', 12);
         const keys = label(this, cx, 600, '', 10);

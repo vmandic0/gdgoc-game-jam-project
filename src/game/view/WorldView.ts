@@ -1,5 +1,5 @@
 import { GameObjects, Scene } from 'phaser';
-import { BOX_SIZE, TILE, VIEW_H, VIEW_W } from '../../shared/constants';
+import { BOX_SIZE, MENU_W, TILE, VIEW_H, VIEW_W } from '../../shared/constants';
 import { Level, slopeRise, tileAt, TILE_AIR, TILE_SOLID, TILE_SPIKE, TILE_VOID } from '../../shared/level';
 import { hash32 } from '../../shared/rng';
 import { itemBoxes } from '../../shared/sim';
@@ -10,6 +10,8 @@ import {
 
 /** Rows drawn above the level's top edge, so the camera never sees where solid columns stop. */
 const ROWS_ABOVE = 24;
+/** How much bigger the race view is than the menus; used to keep the backdrop's proportions. */
+const ZOOM_OUT = VIEW_W / MENU_W;
 
 /** Draws the static world: sky and parallax, terrain, finish gate and item boxes. */
 export class WorldView {
@@ -19,8 +21,9 @@ export class WorldView {
 
     constructor(private scene: Scene, private level: Level, players: number) {
         scene.cameras.main.setBackgroundColor(SKY);
-        this.clouds = scene.add.tileSprite(0, 0, VIEW_W, VIEW_H, 'clouds').setOrigin(0).setScrollFactor(0);
-        this.hills = scene.add.tileSprite(0, VIEW_H - 260, VIEW_W, 260, 'hills').setOrigin(0).setScrollFactor(0);
+        this.clouds = scene.add.tileSprite(0, 0, VIEW_W, VIEW_H, 'clouds').setOrigin(0).setScrollFactor(0).setTileScale(ZOOM_OUT);
+        this.hills = scene.add.tileSprite(0, VIEW_H - 260 * ZOOM_OUT, VIEW_W, 260 * ZOOM_OUT, 'hills')
+            .setOrigin(0).setScrollFactor(0).setTileScale(ZOOM_OUT);
 
         const data: number[][] = [];
         for (let r = -ROWS_ABOVE; r < level.rows; r++) {

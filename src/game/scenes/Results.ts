@@ -1,6 +1,6 @@
 import { Scene } from 'phaser';
 import { characterById } from '../../shared/characters';
-import { VIEW_W } from '../../shared/constants';
+import { MENU_W } from '../../shared/constants';
 import { levelEntry } from '../../shared/level';
 import { formatTime, GameMode } from '../../shared/sim';
 import { net } from '../net/NetClient';
@@ -27,7 +27,7 @@ export class Results extends Scene {
     constructor() { super('Results'); }
 
     create(d: ResultsData) {
-        const cx = VIEW_W / 2;
+        const cx = MENU_W / 2;
         const random = levelEntry(d.levelId).random;
         const single = d.mode === 'single';
 

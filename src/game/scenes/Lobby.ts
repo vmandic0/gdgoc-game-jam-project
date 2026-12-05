@@ -1,6 +1,6 @@
 import { GameObjects, Scene } from 'phaser';
 import { characterById } from '../../shared/characters';
-import { MAX_PLAYERS, VIEW_W } from '../../shared/constants';
+import { MAX_PLAYERS, MENU_W } from '../../shared/constants';
 import { levelEntry, LEVELS } from '../../shared/level';
 import { characterAnim, characterTexture } from '../assets/characterArt';
 import { net } from '../net/NetClient';
@@ -21,7 +21,7 @@ export class Lobby extends Scene {
 
     create(data: { lobby: LobbyMsg }) {
         this.lobby = data.lobby;
-        const cx = VIEW_W / 2;
+        const cx = MENU_W / 2;
         backdrop(this, `ROOM ${this.lobby.code}`, 48);
         label(this, cx, 170, 'Tell your friends this code', 12);
 
@@ -68,7 +68,7 @@ export class Lobby extends Scene {
         this.menu?.destroy();
         this.children.list.filter(o => o.getData('menu')).forEach(o => o.destroy());
         const before = new Set(this.children.list);
-        const cx = VIEW_W / 2;
+        const cx = MENU_W / 2;
         if (this.isHost) {
             this.menu = new MenuList(this, [
                 {

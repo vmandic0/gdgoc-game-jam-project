@@ -21,7 +21,7 @@ export class RunnerView {
         this.sprite = scene.add.sprite(0, 0, characterTexture(character), 0)
             .setOrigin(0.5, 1).setScale(this.art.scale).setDepth(depth);
         this.tag = scene.add.text(0, 0, name.toUpperCase(), {
-            fontFamily: FONT, fontSize: 10, color: hex(this.color), stroke: '#000000', strokeThickness: 4,
+            fontFamily: FONT, fontSize: 15, color: hex(this.color), stroke: '#000000', strokeThickness: 6,
         }).setOrigin(0.5, 1).setDepth(depth + 10);
     }
 
