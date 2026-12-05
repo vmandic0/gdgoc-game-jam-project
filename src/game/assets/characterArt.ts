@@ -47,11 +47,11 @@ const pixel = (color: number): CharacterArt => ({
 });
 
 export const CHARACTER_ART: Record<string, CharacterArt> = Object.fromEntries(
-    CHARACTERS.map(c => [c.id, pixel(c.color)]),
+    CHARACTERS.map(c => [c.id, {
+        ...pixel(c.color),
+        sheet: { url: `assets/characters/${c.id}.png`, frameWidth: PIXEL_FRAME_W, frameHeight: PIXEL_FRAME_H },
+    }]),
 );
-
-// Example override (uncomment once the file exists):
-// CHARACTER_ART.red = { sheet: { url: 'assets/characters/red.png', frameWidth: 48, frameHeight: 48 }, ... };
 
 export const characterTexture = (id: string) => `char_${id}`;
 export const characterAnim = (id: string, pose: Pose) => `char_${id}_${pose}`;
