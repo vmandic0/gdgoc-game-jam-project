@@ -249,7 +249,7 @@ export class Game extends Scene {
                 break;
             case 'finish':
                 if (s.players.length > 1) this.hud?.toast(`${name(e.player)} FINISHED!`, color(e.player));
-                sfx(this, 'payment');
+                    sfx(this, 'win');
                 break;
             case 'die':
                 if (s.players.length > 1 && !s.rules.respawnOnDeath) this.hud?.toast(`${name(e.player)} IS OUT!`, color(e.player));

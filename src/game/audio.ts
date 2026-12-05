@@ -3,6 +3,7 @@ import { Scene } from 'phaser';
 /** key -> file in public/assets/audio */
 const FILES: Record<string, string> = {
     jump: 'jump.ogg',
+    win: 'win.wav',
     step: 'step.ogg',
     box_hit: 'box_hit.ogg',
     powerup: 'powerup.ogg',
