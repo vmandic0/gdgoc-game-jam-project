@@ -2,7 +2,8 @@ import { Scene } from 'phaser';
 import { characterById } from '../../shared/characters';
 import { MENU_H, MENU_W, PLAYER_W, VIEW_H, VIEW_W } from '../../shared/constants';
 import { powerUp } from '../../shared/powerups';
-import type { GameEvent } from '../../shared/sim';
+import type { GameEvent, PlayerState } from '../../shared/sim';
+import { setMusicVolume, sfx } from '../audio';
 import { FONT } from '../assets/generated';
 import { net } from '../net/NetClient';
 import type { MatchSession, Vec } from '../session/MatchSession';
@@ -57,6 +58,7 @@ export class Game extends Scene {
         this.overlay = null;
         this.menu = null;
         this.tags = [];
+        setMusicVolume(0.15);
         // Races render at a larger size (still pixel-exact); menus get theirs back after.
         this.scale.setGameSize(VIEW_W, VIEW_H);
         const s = this.session.state;
@@ -107,6 +109,7 @@ export class Game extends Scene {
             this.runners.forEach(r => r.destroy());
             session.destroy();
             this.scale.setGameSize(MENU_W, MENU_H);
+            setMusicVolume(0.35);
         });
     }
 
@@ -118,6 +121,7 @@ export class Game extends Scene {
         if (!overlay || this.menu || this.ending) return;
         const online = this.session.mode === 'online';
         if (!online) { this.tweens.pauseAll(); this.anims.pauseAll(); }
+        sfx(this, 'menu_open');
         this.menu = dialog(overlay, online ? 'MENU' : 'PAUSED', [
             { kind: 'button', label: 'RESUME', action: () => this.closeMenu() },
             {
@@ -172,6 +176,7 @@ export class Game extends Scene {
         if (s.tick !== this.lastTick) {
             this.lastTick = s.tick;
             this.fx.perTick(s.tick, s.players, pos, this.runners);
+            this.footsteps(s.tick, s.players);
         }
 
         s.players.forEach((p, i) => this.runners[i].update(p, pos[i].x, pos[i].y, s.tick));
@@ -204,26 +209,51 @@ export class Game extends Scene {
         });
     }
 
+    private footsteps(tick: number, players: readonly PlayerState[]) {
+        players.forEach((p, i) => {
+            if (!p.alive || !this.rig.cameraOf(i)) return;
+            if (p.onGround && Math.abs(p.vx) > 120 && tick % 14 === 0) sfx(this, 'step');
+            if (p.wallDir !== 0 && p.vy > 60 && tick % 20 === 0) sfx(this, 'slide');
+        });
+    }
+
     private onEvent(e: GameEvent, pos: Vec[]) {
         const s = this.session.state;
         this.fx.onEvent(e, s.players, pos);
         const name = (i: number) => s.players[i].name.toUpperCase();
         const color = (i: number) => hex(characterById(s.players[i].character).color);
+        const mine = (i: number) => !!this.rig.cameraOf(i);
         switch (e.type) {
-            case 'go': this.hud?.go(); break;
+            case 'go':
+                this.hud?.go();
+                sfx(this, 'start');
+                break;
+            case 'jump':
+                if (mine(e.player)) sfx(this, 'jump');
+                break;
             case 'pickup':
-                if (this.rig.cameraOf(e.player)) this.showTag(e.player, powerUp(e.item)?.name.toUpperCase() ?? '');
+                if (mine(e.player)) {
+                    this.showTag(e.player, powerUp(e.item)?.name.toUpperCase() ?? '');
+                    sfx(this, 'box_hit');
+                    sfx(this, 'powerup');
+                }
                 break;
             case 'use': {
                 const def = powerUp(e.item);
                 if (def) this.hud?.toast(`${name(e.player)}: ${def.name.toUpperCase()}!`, color(e.player));
+                if (e.item === 'hook') sfx(this, 'whip');
                 break;
             }
+            case 'slip':
+                sfx(this, 'banana');
+                break;
             case 'finish':
                 if (s.players.length > 1) this.hud?.toast(`${name(e.player)} FINISHED!`, color(e.player));
+                sfx(this, 'win');
                 break;
             case 'die':
                 if (s.players.length > 1 && !s.rules.respawnOnDeath) this.hud?.toast(`${name(e.player)} IS OUT!`, color(e.player));
+                sfx(this, 'death');
                 break;
         }
     }
