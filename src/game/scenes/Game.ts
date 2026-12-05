@@ -212,8 +212,8 @@ export class Game extends Scene {
     private footsteps(tick: number, players: readonly PlayerState[]) {
         players.forEach((p, i) => {
             if (!p.alive || !this.rig.cameraOf(i)) return;
-            if (p.onGround && Math.abs(p.vx) > 120 && tick % 14 === 0) sfx(this, 'step', 0.2);
-            if (p.wallDir !== 0 && p.vy > 60 && tick % 20 === 0) sfx(this, 'slide', 0.3);
+            if (p.onGround && Math.abs(p.vx) > 120 && tick % 14 === 0) sfx(this, 'step');
+            if (p.wallDir !== 0 && p.vy > 60 && tick % 20 === 0) sfx(this, 'slide');
         });
     }
 
@@ -229,7 +229,7 @@ export class Game extends Scene {
                 sfx(this, 'start');
                 break;
             case 'jump':
-                if (mine(e.player)) sfx(this, 'jump', 0.4);
+                if (mine(e.player)) sfx(this, 'jump');
                 break;
             case 'pickup':
                 if (mine(e.player)) {
@@ -249,7 +249,7 @@ export class Game extends Scene {
                 break;
             case 'finish':
                 if (s.players.length > 1) this.hud?.toast(`${name(e.player)} FINISHED!`, color(e.player));
-                    sfx(this, 'win');
+                sfx(this, 'win');
                 break;
             case 'die':
                 if (s.players.length > 1 && !s.rules.respawnOnDeath) this.hud?.toast(`${name(e.player)} IS OUT!`, color(e.player));
