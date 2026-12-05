@@ -11,6 +11,10 @@ node_modules
 dist
 dist-ssr
 *.local
+# real settings stay on your machine; only the example is committed
+.env
+.env.*
+!.env.example
 CLAUDE.md
 
 # Editor directories and files

@@ -27,13 +27,16 @@ Phaser 4 + TypeScript + Vite in the browser, and a small Node WebSocket server f
 | Local multiplayer | 2, one keyboard | Split screen. The elimination zone follows the leader; fall out of it or hit spikes and you're out. |
 | Online | 2-4, different computers | Same rules. One player creates a room and shares the 4-letter code; others join. The host picks the course and starts. |
 
+In multiplayer everyone starts at the same spot, stacked on small platforms. Online, once you're
+out or finished, LEFT / RIGHT picks which runner you watch.
+
 After someone finishes, the zone moves to the next runner and the others race on for 2nd, 3rd
-and 4th (at most 60 s). ESC opens the pause menu (offline it freezes the race). In an online
+and 4th (at most 60 s). **P** opens the pause menu (offline it freezes the race). In an online
 lobby, click the icon above another runner to ask to swap characters.
 
 Name and character are set in Options. Controls are taught in the Training Grounds course:
-single player / online use arrows or WASD (jump: Up / W / Space, drop / fast-fall: Down / S,
-item: E). Local multiplayer layouts are in `src/game/input/keymaps.ts`. F = fullscreen.
+single player / online use arrows or WASD (jump: Up / W, drop / fast-fall: Down / S,
+item: E). Local multiplayer layouts are in `src/game/input/keymaps.ts`. P = pause, F = fullscreen (ESC leaves it).
 
 ## Running it
 
@@ -102,7 +105,7 @@ and 50 random courses can be finished with the real physics.
 
 `src/shared/powerups/catalog.ts`: each power-up is one object. Timed ones change movement stats
 for a while (`modifyStats`, e.g. speed, jump height, extra air jump, spike immunity); instant
-ones do something to the match (`activate`, e.g. swap with the runner ahead). `weight` sets how
+ones do something to the match (`activate`, e.g. hook the nearest runner). `weight` sets how
 often power-up blocks give it; `multiplayerOnly` keeps it out of time trials. Its icon goes in
 `src/game/assets/powerupArt.ts` (pixel glyph or PNG).
 
@@ -114,7 +117,6 @@ often power-up blocks give it; `multiplayerOnly` keeps it out of time trials. It
 | Spike Shield | spikes can't hurt you, 5 s (also blocks Shockwave) |
 | Rocket Dash | instant burst to top speed; hold the direction to keep the momentum |
 | Feather | low gravity, 6 s |
-| Swap | trade places with the runner just ahead (versus only) |
 | Shockwave | everyone ahead of you is slowed for 2.5 s (versus only) |
 | Banana | thrown the way you hold (or face); others slip and slow down (versus only) |
 | Hook | latches onto the nearest runner in sight; you both end up half way between (versus only) |
@@ -163,6 +165,23 @@ Free tier notes: the service sleeps after ~15 minutes without visitors, and the 
 after that takes ~30-60 s to wake it. After that, latency is normal: about 20-50 ms ping
 from Serbia to the Frankfurt region. 750 free instance hours per month is enough for one
 always-on service.
+
+**Optional: online leaderboard (Firebase, free Spark plan)** for single player on the
+hand-made courses (top 10 plus your place). Without these steps the game works as before.
+1. On console.firebase.google.com: Add project (Analytics not needed).
+2. Build -> Authentication -> Get started -> enable **Email/Password**. Names are stored as
+   accounts (`name@players.voiddash.example`, the 6 digit PIN is the password).
+3. Build -> Firestore Database -> Create database (production mode, e.g. `europe-west3`).
+4. Firestore -> Rules: paste the contents of `firestore.rules` and Publish.
+5. Project settings -> General: copy the **Project ID** and **Web API Key**.
+6. Local: `cp .env.example .env` and fill in `VITE_FIREBASE_API_KEY` and
+   `VITE_FIREBASE_PROJECT_ID` (`.env` is not committed). Restart `npm run dev`.
+   On Render: set the same two under Environment and redeploy (they're baked in at build time).
+
+Players then save a name with a PIN in Options. Times come from the browser, so someone who
+knows how can fake them. Each course's times are stored under its level id: if you change a
+map so old times no longer compare, give it a new id (or delete its scores in the console).
+A forgotten PIN can't be reset; delete the user under Authentication to free the name.
 
 **Optional: client on Firebase Hosting** (Google), server still on Render:
 1. Create `.env.production` with `VITE_SERVER_URL=wss://<name>.onrender.com`.

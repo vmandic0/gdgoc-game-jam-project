@@ -1,5 +1,4 @@
 import { Scene } from 'phaser';
-import { characterById } from '../../shared/characters';
 import { MENU_W } from '../../shared/constants';
 import { isValidRoomCode, ROOM_CODE_LENGTH, ServerMsg } from '../../shared/net';
 import { net } from '../net/NetClient';
@@ -41,7 +40,8 @@ export class OnlineMenu extends Scene {
         };
         // Name and character come from Options.
         const profile = getProfile();
-        const name = profile.name || characterById(profile.character).name;
+        // No name: the server names you after whichever character you end up with.
+        const name = profile.name;
         const join = () => {
             if (isValidRoomCode(this.code)) go(() => net.join(this.code, name, profile.character));
             else status.setText(`Type the ${ROOM_CODE_LENGTH}-character room code, then press ENTER.`).setColor('#ff8080');

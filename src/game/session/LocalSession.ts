@@ -1,6 +1,6 @@
 import { characterById } from '../../shared/characters';
 import { STEP_MS } from '../../shared/constants';
-import { buildLevel, Level } from '../../shared/level';
+import { buildLevel, Level, withStartPlatforms } from '../../shared/level';
 import { createMatch, GameEvent, GameMode, MatchState, rulesFor, stepMatch } from '../../shared/sim';
 import { InputSource, KeyboardInput } from '../input/keyboard';
 import { KeyMap } from '../input/keymaps';
@@ -19,7 +19,7 @@ export class LocalSession implements MatchSession {
     private prevCam: Vec = { x: 0, y: 0 };
 
     constructor(readonly mode: GameMode, readonly levelId: string, readonly seed: number, players: LocalPlayerSetup[]) {
-        this.level = buildLevel(levelId, seed);
+        this.level = withStartPlatforms(buildLevel(levelId, seed), players.length);
         const infos = players.map(p => ({ name: p.name || characterById(p.character).name, character: p.character }));
         this.state = createMatch(this.level, infos, rulesFor(mode, players.length), seed);
         this.inputs = players.map(p => new KeyboardInput(p.keys));

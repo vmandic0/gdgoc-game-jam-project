@@ -80,11 +80,13 @@ export class Game extends Scene {
             },
         });
 
-        // ESC pauses. In fullscreen the browser keeps ESC to itself, so leaving fullscreen pauses too.
-        const onKey = (e: KeyboardEvent) => { if (e.code === 'Escape') this.openPause(); };
-        const onFullscreen = () => { if (!document.fullscreenElement) this.openPause(); };
+        // P pauses. Not ESC: in fullscreen the browser keeps that one to leave fullscreen.
+        const onKey = (e: KeyboardEvent) => {
+            if (e.code === 'KeyP') { if (!e.repeat) this.openPause(); }
+            else if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.spectate(-1);
+            else if (e.code === 'ArrowRight' || e.code === 'KeyD') this.spectate(1);
+        };
         window.addEventListener('keydown', onKey);
-        document.addEventListener('fullscreenchange', onFullscreen);
 
         const offs: (() => void)[] = [];
         if (this.session.mode === 'online') {
@@ -102,7 +104,6 @@ export class Game extends Scene {
         const session = this.session;
         this.events.once('shutdown', () => {
             window.removeEventListener('keydown', onKey);
-            document.removeEventListener('fullscreenchange', onFullscreen);
             offs.forEach(o => o());
             this.closeMenu();
             this.scene.stop('Overlay');
@@ -111,6 +112,12 @@ export class Game extends Scene {
             this.scale.setGameSize(MENU_W, MENU_H);
             setMusicVolume(0.35);
         });
+    }
+
+    /** Online, once you're out or done: left / right picks which runner to watch. */
+    private spectate(step: -1 | 1) {
+        if (this.session.mode !== 'online' || this.menu || this.session.state.phase !== 'running') return;
+        this.rig.spectate(this.session.state, this.session.local[0].player, step);
     }
 
     /** Offline, the race is frozen while the pause menu (or its confirmation) is up. */
@@ -130,7 +137,7 @@ export class Game extends Scene {
                 action: () => this.restartRace(),
             },
             { kind: 'button', label: 'EXIT', action: () => this.confirmExit() },
-        ], () => this.closeMenu());
+        ], () => this.closeMenu(), 'KeyP');
     }
 
     private closeMenu() {
@@ -183,7 +190,7 @@ export class Game extends Scene {
         this.rig.update(s, pos, cam, delta);
         this.world.update(s.tick, s.boxCooldown, s.bananas);
         this.updateTags(pos, delta);
-        this.hud?.update(s);
+        this.hud?.update(s, this.session.mode === 'online' ? this.rig.watching(s, this.session.local[0].player) : null);
 
         if (s.phase === 'over' && !this.ending) this.finish();
     }

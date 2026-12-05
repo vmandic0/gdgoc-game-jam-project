@@ -1,5 +1,5 @@
 import { INTERP_DELAY_MS, STEP_MS } from '../../shared/constants';
-import { buildLevel, Level } from '../../shared/level';
+import { buildLevel, Level, withStartPlatforms } from '../../shared/level';
 import type { MatchSnapshot } from '../../shared/net';
 import { statsFor } from '../../shared/powerups';
 import {
@@ -48,7 +48,7 @@ export class OnlineSession implements MatchSession {
 
     /** Create right when the server's 'start' message arrives, so no snapshot is missed. */
     constructor(private net: NetClient, readonly levelId: string, readonly seed: number, readonly you: number, players: PlayerInfo[]) {
-        this.level = buildLevel(levelId, seed);
+        this.level = withStartPlatforms(buildLevel(levelId, seed), players.length);
         this.local = [{ player: you, keys: SOLO_KEYMAP.label }];
         // Same deterministic start the server builds, so there's something to draw immediately.
         this.state = createMatch(this.level, players, rulesFor('online', players.length), seed);

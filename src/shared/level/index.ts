@@ -1,6 +1,7 @@
 export * from './tiles';
 export * from './level';
 export { LEVELS, levelEntry, buildLevel } from './catalog';
+export { withStartPlatforms } from './startPlatforms';
 export type { LevelEntry } from './catalog';
 export { generateRandomLevel } from './random';
 export { buildDesignedLevel } from './designedLevel';

@@ -11,9 +11,9 @@ import { FONT } from '../assets/generated';
 export type MenuItem = { hint?: () => string } & (
     | { kind: 'button'; label: string | (() => string); action: () => void; enabled?: () => boolean }
     | { kind: 'choice'; label: string; value: () => string; change: (dir: -1 | 1) => void }
-    | { kind: 'text'; label: string; value: () => string; set: (v: string) => void; maxLength: number; allowed: RegExp; upper?: boolean; onEnter?: () => void });
+    | { kind: 'text'; label: string; value: () => string; set: (v: string) => void; maxLength: number; allowed: RegExp; upper?: boolean; mask?: boolean; onEnter?: () => void });
 
-export interface MenuOptions { x: number; y: number; spacing?: number; size?: number; onBack?: () => void; modal?: boolean; depth?: number; }
+export interface MenuOptions { x: number; y: number; spacing?: number; size?: number; onBack?: () => void; /** goes back too, besides ESC */ backKey?: string; modal?: boolean; depth?: number; }
 
 const NORMAL = '#fcfcfc', SELECTED = '#fce060', DISABLED = '#7c7c7c';
 
@@ -98,7 +98,7 @@ export class MenuList {
         const code = e.code;
         if (code === 'ArrowUp' || (!typing && code === 'KeyW')) this.move(-1);
         else if (code === 'ArrowDown' || code === 'Tab' || (!typing && code === 'KeyS')) this.move(1);
-        else if (code === 'Escape') { this.opts.onBack?.(); return; }
+        else if (code === 'Escape' || (!typing && code === this.opts.backKey)) { if (!e.repeat) this.opts.onBack?.(); return; }
         else if (item.kind === 'choice' && (code === 'ArrowLeft' || code === 'KeyA')) item.change(-1);
         else if (item.kind === 'choice' && (code === 'ArrowRight' || code === 'KeyD' || code === 'Enter' || code === 'Space')) item.change(1);
         else if (item.kind === 'button' && (code === 'Enter' || code === 'Space')) { if (this.usable(this.index)) item.action(); }
@@ -120,7 +120,10 @@ export class MenuList {
             let label: string;
             if (item.kind === 'button') label = typeof item.label === 'function' ? item.label() : item.label;
             else if (item.kind === 'choice') label = `${item.label}: ${item.value()}`;
-            else label = `${item.label}: ${item.value()}${sel && this.blink ? '_' : ' '}`;
+            else {
+                const shown = item.mask ? '*'.repeat(item.value().length) : item.value();
+                label = `${item.label}: ${shown}${sel && this.blink ? '_' : ' '}`;
+            }
             const t = this.texts[i];
             if (!t.active) return;
             t.setText(sel ? `> ${label} <` : label);

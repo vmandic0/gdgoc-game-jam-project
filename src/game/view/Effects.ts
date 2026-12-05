@@ -35,9 +35,6 @@ export class Effects {
                 this.puff(at.x + PLAYER_W / 2, at.y + PLAYER_H, 4, 36, 8);
                 break;
             }
-            case 'swap':
-                for (const i of [e.player, e.other]) this.rig.cameraOf(i)?.flash(180, 255, 255, 255);
-                break;
             case 'die': this.rig.cameraOf(e.player)?.shake(300, 0.012); break;
             case 'slip': {
                 const at = pos[e.player];

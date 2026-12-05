@@ -20,6 +20,7 @@ export const POWERUP_ART: Record<string, PowerUpArt> = {
     banana: { color: 0x8c6c00, glyph: ['...#....', '...##...', '..####..', '.######.', '###..###', '##....##', '#......#', '........'] },
     hook: { color: 0x606878, glyph: ['...##...', '...##...', '...##...', '...##...', '#..##...', '#..##...', '#####...', '.###....'] },
     slip: { color: 0x806000, glyph: ['........', '.##.....', '...##...', '.....##.', '...##...', '.##.....', '########', '........'] },
+    // Not a power-up: the lobby's "swap characters" button.
     swap: { color: 0xe8a800, glyph: ['..#.....', '.######.', '..#.....', '........', '........', '.....#..', '.######.', '.....#..'] },
 };
 
@@ -32,10 +33,10 @@ export function preloadPowerUpArt(scene: Scene) {
 }
 
 export function generatePowerUpArt(scene: Scene) {
-    for (const p of POWERUPS) {
-        const key = powerUpTexture(p.id);
+    for (const id of new Set([...POWERUPS.map(p => p.id), ...Object.keys(POWERUP_ART)])) {
+        const key = powerUpTexture(id);
         if (scene.textures.exists(key)) continue;
-        const art = POWERUP_ART[p.id] ?? { color: 0x808080, glyph: QUESTION };
+        const art = POWERUP_ART[id] ?? { color: 0x808080, glyph: QUESTION };
         const g = scene.add.graphics();
         g.fillStyle(0x000000).fillRoundedRect(0, 0, 32, 32, 6);
         g.fillStyle(art.color).fillRoundedRect(2, 2, 28, 28, 5);

@@ -3,6 +3,8 @@ import { characterById } from '../../shared/characters';
 import { MENU_W } from '../../shared/constants';
 import { levelEntry } from '../../shared/level';
 import { formatTime, GameMode, PlayerState, standings } from '../../shared/sim';
+import { leaderboardEnabled } from '../leaderboard/api';
+import { showLeaderboard } from '../leaderboard/view';
 import { net } from '../net/NetClient';
 import type { MatchSession } from '../session/MatchSession';
 import { bestTime, submitTime } from '../storage/bestTimes';
@@ -32,18 +34,22 @@ export class Results extends Scene {
         const cx = MENU_W / 2;
         const random = levelEntry(d.levelId).random;
         const single = d.mode === 'single';
+        // Fixed courses in single player have an online leaderboard under the result.
+        const board = single && !random && leaderboardEnabled;
 
         if (single) {
             const finished = d.winner === 0;
             backdrop(this, finished ? 'FINISHED!' : 'RUN OVER');
+            const top = board ? 165 : 220;
             if (finished) {
                 const prevBest = bestTime(d.levelId, d.seed);
                 const record = submitTime(d.levelId, d.seed, d.raceTicks);
-                label(this, cx, 220, `TIME  ${formatTime(d.raceTicks)}`, 32, '#fce060');
-                label(this, cx, 280, record ? (prevBest === null ? 'FIRST CLEAR!' : 'NEW BEST!') : `BEST  ${formatTime(prevBest!)}`, 18);
+                label(this, cx, top, `TIME  ${formatTime(d.raceTicks)}`, board ? 24 : 32, '#fce060');
+                label(this, cx, top + (board ? 36 : 60), record ? (prevBest === null ? 'FIRST CLEAR!' : 'NEW BEST!') : `BEST  ${formatTime(prevBest!)}`, board ? 14 : 18);
             } else {
-                label(this, cx, 240, d.reason, 18);
+                label(this, cx, board ? top : 240, d.reason, 18);
             }
+            if (board) void showLeaderboard(this, d.levelId, finished ? d.raceTicks : null, 250);
         } else {
             const w = d.players[d.winner];
             backdrop(this, w ? `${w.name.toUpperCase()} WINS!` : 'NO WINNER');
@@ -81,6 +87,6 @@ export class Results extends Scene {
             }
             items.push({ kind: 'button', label: 'MENU', action: () => this.scene.start('MainMenu') });
         }
-        new MenuList(this, items, { x: cx, y: 500, spacing: 50, size: 20 });
+        new MenuList(this, items, { x: cx, y: board ? 600 : 500, spacing: 50, size: 20 });
     }
 }

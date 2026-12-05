@@ -1,0 +1,24 @@
+rules_version = '2';
+
+// Leaderboard: anyone may read; a signed-in player may write only their own time, under the
+// name their account reserves, and only to improve it.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /leaderboards/{levelId}/scores/{uid} {
+      allow read: if true;
+      allow create: if own() && valid();
+      allow update: if own() && valid() && request.resource.data.ticks < resource.data.ticks;
+
+      function own() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      function valid() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['name', 'ticks'])
+          && d.name is string && d.name.size() <= 12
+          && d.ticks is int && d.ticks >= 60 && d.ticks <= 216000
+          && request.auth.token.email == d.name.lower() + '@players.voiddash.example';
+      }
+    }
+  }
+}

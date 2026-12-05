@@ -33,7 +33,7 @@ export interface ActivationContext {
 
 /**
  * A power-up definition. Either timed (durationTicks + modifyStats, e.g. speed boost)
- * or instant (activate, e.g. swap), or both.
+ * or instant (activate, e.g. dash), or both.
  */
 export interface PowerUpDef {
     id: string;

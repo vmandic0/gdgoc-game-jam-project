@@ -11,6 +11,7 @@ import { TILE_AIR, TILE_BRICK, TILE_ITEM, TILE_PIPE, TILE_SLOPE_L, TILE_SLOPE_R,
  *   /  slope rising to the right     \  slope rising to the left   (45 degrees; put # below them)
  *   =  brick (solid)    Q  power-up block (hit it from below)    P  pipe (solid)
  *   S  spawn point (open air; give up to 4, players fill them in order; floor below!)
+ *   (multiplayer stacks start platforms over the first S: keep 11 rows of open air above it)
  *   F  finish area (open air; the bounding box of all F cells is the finish zone)
  *   (space) solid ground
  *

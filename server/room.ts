@@ -1,7 +1,7 @@
 import type { WebSocket } from 'ws';
 import { characterById, CHARACTERS } from '../src/shared/characters';
 import { MAX_INPUT_QUEUE, MAX_PLAYERS, SNAPSHOT_EVERY_TICKS } from '../src/shared/constants';
-import { buildLevel, Level, levelEntry } from '../src/shared/level';
+import { buildLevel, Level, levelEntry, withStartPlatforms } from '../src/shared/level';
 import type { ClientMsg, LobbyPlayer, ServerMsg } from '../src/shared/net';
 import { createMatch, decodeInput, GameEvent, Input, MatchState, NO_INPUT, retire, rulesFor, stepMatch } from '../src/shared/sim';
 
@@ -136,8 +136,8 @@ export class Room {
         this.host = Math.max(0, this.members.findIndex(m => m.socket === hostSocket));
         this.cancelSwaps(null, 'Race started: swap declined.');
         const seed = (Math.random() * 2 ** 31) >>> 0;
-        const level = buildLevel(this.levelId, seed);
         const players = this.members.map(m => ({ name: m.name, character: m.character }));
+        const level = withStartPlatforms(buildLevel(this.levelId, seed), players.length);
         const state = createMatch(level, players, rulesFor('online', players.length), seed);
         this.match = { state, level, events: [] };
         this.members.forEach((m, you) => {

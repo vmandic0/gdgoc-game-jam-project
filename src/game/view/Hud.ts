@@ -59,7 +59,7 @@ export class Hud {
         this.toastText = text(scene, VIEW_W / 2, 110 * S, 14).setOrigin(0.5);
     }
 
-    update(s: MatchState) {
+    update(s: MatchState, watching: number | null) {
         if (s.phase === 'countdown') this.countdown.setText(String(Math.ceil(s.countdown / TICK_RATE)));
 
         s.players.forEach((p, i) => {
@@ -84,7 +84,10 @@ export class Hud {
 
         if (this.spectatorFor !== null) {
             const me = s.players[this.spectatorFor];
-            this.note.setText(!me.alive && s.phase === 'running' ? 'YOU ARE OUT - SPECTATING' : '');
+            const spectating = s.phase === 'running' && (!me.alive || me.finished) && watching !== null;
+            this.note.setText(spectating
+                ? `${me.finished ? 'YOU FINISHED' : 'YOU ARE OUT'} - < WATCHING ${s.players[watching].name.toUpperCase()} >`
+                : '');
         }
     }
 

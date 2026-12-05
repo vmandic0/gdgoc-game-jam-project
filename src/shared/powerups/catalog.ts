@@ -35,28 +35,6 @@ export const POWERUPS: PowerUpDef[] = [
         modifyStats: s => { s.spikeImmune = true; },
     },
     {
-        id: 'swap', name: 'Swap', weight: 2, multiplayerOnly: true,
-        description: 'Trade places with the runner just ahead of you.',
-        activate: ({ state, player }) => {
-            const me = state.players[player];
-            let target = -1;
-            state.players.forEach((p, i) => {
-                if (i === player || !p.alive || p.finished || p.progress <= me.progress) return;
-                if (target < 0 || p.progress < state.players[target].progress) target = i;
-            });
-            if (target < 0) return false; // nobody ahead: keep the item
-            const other = state.players[target];
-            const keys = ['x', 'y', 'vx', 'vy', 'onGround', 'slope', 'wallDir', 'wallStick', 'progress', 'coyote', 'lockTicks'] as const;
-            for (const k of keys) {
-                const tmp = me[k];
-                (me as any)[k] = other[k];
-                (other as any)[k] = tmp;
-            }
-            state.events.push({ type: 'swap', player, other: target });
-            return true;
-        },
-    },
-    {
         id: 'dash', name: 'Rocket Dash', weight: 3,
         description: 'Blast forward at top speed. Keep holding the direction to keep the momentum.',
         activate: ({ state, player }) => {
