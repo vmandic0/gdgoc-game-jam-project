@@ -103,7 +103,9 @@ export function stepMatch(s: MatchState, level: Level, inputs: readonly Input[])
         if (r.jump) s.events.push({ type: 'jump', player: i, kind: r.jump });
         if (r.landed) s.events.push({ type: 'land', player: i });
         updateProgress(level, p);
-        if (r.spiked && p.invuln === 0) deaths.push({ i, reason: 'spikes' });
+        // Respawn invulnerability covers spikes only: there is nothing to stand on in the void.
+        if (r.fell) deaths.push({ i, reason: 'void' });
+        else if (r.spiked && p.invuln === 0) deaths.push({ i, reason: 'spikes' });
         else if (p.onGround && !r.spiked) { p.safeX = p.x; p.safeY = p.y; p.safeProgress = p.progress; }
         collectBoxes(s, level, p, i);
     });
@@ -174,7 +176,7 @@ function checkEnd(s: MatchState, finishedNow: number[], deaths: { i: number; rea
     if (!deaths.length) return;
     const left = s.players.map((p, i) => (p.alive ? i : -1)).filter(i => i >= 0);
     const d = deaths[deaths.length - 1];
-    const how = d.reason === 'spikes' ? 'hit the spikes' : 'got left behind';
+    const how = { spikes: 'hit the spikes', void: 'fell into the void', behind: 'got left behind' }[d.reason];
     if (left.length === 0) endMatch(s, -1, s.players.length === 1 ? `You ${how}!` : 'Nobody made it!');
     else if (left.length === 1 && s.rules.endWhenOneLeft) endMatch(s, left[0], `${name(d.i)} ${how}! ${name(left[0])} wins!`);
 }

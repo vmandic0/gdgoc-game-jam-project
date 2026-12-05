@@ -9,7 +9,7 @@
  *   DUMP=1 to print an ASCII map around where the solver got stuck; FROM=n to start at seed n
  */
 import {
-    buildDesignedLevel, generateRandomLevel, Level, PREFABS, tileAt, TILE_AIR, TILE_SPIKE, validatePrefab,
+    buildDesignedLevel, generateRandomLevel, Level, PREFABS, tileAt, TILE_AIR, TILE_SPIKE, TILE_VOID, validatePrefab,
 } from '../src/shared/level';
 import { DESIGNED_LEVELS } from '../src/shared/level/designed';
 import { baseStats } from '../src/shared/powerups';
@@ -69,7 +69,8 @@ function solve(level: Level, budget = 400_000): { ok: boolean; best: Node; secs:
             let tick = n.tick, dead = false;
             for (let t = 0; t < DECISION_TICKS; t++) {
                 tick++;
-                if (stepBody(level, b, input, STATS).spiked) { dead = true; break; }
+                const r = stepBody(level, b, input, STATS);
+                if (r.spiked || r.fell) { dead = true; break; }
             }
             if (dead) continue;
             updateProgress(level, b);
@@ -92,7 +93,7 @@ function solve(level: Level, budget = 400_000): { ok: boolean; best: Node; secs:
 
 const solveHard = (level: Level) => { const r = solve(level); return r.ok ? r : solve(level, 3_000_000); };
 
-/** ASCII map: # solid, ^ spike, o racing line, P = furthest point reached */
+/** ASCII map: # solid, ^ spike, v void, o racing line, P = furthest point reached */
 function dump(level: Level, b: Body) {
     const pc = Math.floor((b.x + PLAYER_W / 2) / TILE), pr = Math.floor((b.y + PLAYER_H / 2) / TILE);
     const line = new Set(level.nodes.map(n => `${Math.floor(n.x / TILE)},${Math.floor(n.y / TILE)}`));
@@ -100,7 +101,7 @@ function dump(level: Level, b: Body) {
     for (let r = pr - 12; r <= pr + 10; r++) {
         for (let c = pc - 30; c <= pc + 30; c++) {
             const t = tileAt(level, c, r);
-            out += c === pc && r === pr ? 'P' : t === TILE_SPIKE ? '^' : t !== TILE_AIR ? '#' : line.has(`${c},${r}`) ? 'o' : '.';
+            out += c === pc && r === pr ? 'P' : t === TILE_SPIKE ? '^' : t === TILE_VOID ? 'v' : t !== TILE_AIR ? '#' : line.has(`${c},${r}`) ? 'o' : '.';
         }
         out += String.fromCharCode(10);
     }

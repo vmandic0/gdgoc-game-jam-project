@@ -1,6 +1,6 @@
 import type { JumpKind } from './body';
 
-export type DeathReason = 'spikes' | 'behind';
+export type DeathReason = 'spikes' | 'void' | 'behind';
 
 /** Things that happened during one tick. The client turns them into sounds / particles. */
 export type GameEvent =

@@ -14,7 +14,9 @@ export const FRAME_SPIKE = 16;
 export const FRAME_BRICK = 17;
 export const FRAME_SLOPE_R = 18;   // rising to the right: /
 export const FRAME_SLOPE_L = 19;   // rising to the left (mirror of the above)
-const FRAME_COUNT = 20;
+export const FRAME_VOID_TOP = 20; // fades from open air into darkness
+export const FRAME_VOID = 21;
+const FRAME_COUNT = 22;
 
 export function drawPixels(scene: Scene, key: string, rows: string[], palette: Record<string, number>, scale: number) {
     const g = scene.add.graphics();
@@ -76,6 +78,13 @@ function spikeTile(g: G, ox: number) {
     }
 }
 
+/** Bottomless hole: darkness, fading in over the top tile. */
+function voidTile(g: G, ox: number, fade: boolean) {
+    for (let y = 0; y < 16; y++) {
+        g.fillStyle(0x05020c, fade ? (y + 1) / 16 : 1).fillRect(ox, y * 2, TILE, 2);
+    }
+}
+
 /** 45 degree slope: the same block, cut diagonally, with a bright lip along the surface. */
 function slopeTile(g: G, ox: number, rise: 1 | -1) {
     const B = BLOCK;
@@ -121,6 +130,8 @@ export function generateWorldTextures(scene: Scene) {
     for (let mask = 0; mask < 16; mask++) groundTile(g, mask * TILE, mask);
     spikeTile(g, FRAME_SPIKE * TILE);
     brickTile(g, FRAME_BRICK * TILE);
+    voidTile(g, FRAME_VOID_TOP * TILE, true);
+    voidTile(g, FRAME_VOID * TILE, false);
     slopeTile(g, FRAME_SLOPE_R * TILE, 1);
     slopeTile(g, FRAME_SLOPE_L * TILE, -1);
     g.generateTexture('tiles', FRAME_COUNT * TILE, TILE);

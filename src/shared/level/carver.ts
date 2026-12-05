@@ -1,7 +1,7 @@
 import { PLAYER_H, PLAYER_W, TILE } from '../constants';
 import type { Level } from './level';
 import { computeRacingLine } from './racingLine';
-import { slopeTile, TILE_AIR, TILE_SOLID, TILE_SPIKE } from './tiles';
+import { slopeTile, TILE_AIR, TILE_SOLID, TILE_SPIKE, TILE_VOID } from './tiles';
 
 /**
  * Grid carving engine used by the random generator. Starts as solid ground; "plans"
@@ -32,6 +32,8 @@ export interface Plan {
     kind: string;
     air: Rect[];
     spikes: Rect[];
+    /** bottomless-hole tiles */
+    voids: Rect[];
     /** solid tiles placed after carving (bumps, ledges, prefab walls) */
     fill: Rect[];
     slopes: SlopeCell[];
@@ -50,7 +52,7 @@ export interface Plan {
 export const cell = (c: number, r: number): Rect => ({ x0: c, y0: r, x1: c, y1: r });
 
 export function newPlan(kind: string, next: Cursor, open = false): Plan {
-    return { kind, air: [], spikes: [], fill: [], slopes: [], boxes: [], next, length: 0, open };
+    return { kind, air: [], spikes: [], voids: [], fill: [], slopes: [], boxes: [], next, length: 0, open };
 }
 
 /**
@@ -63,7 +65,7 @@ export function skyRects(p: Plan): Rect[] {
     if (roof === undefined) return [];
     const top = new Map<number, number>();
     const note = (x: number, y: number) => top.set(x, Math.min(top.get(x) ?? Infinity, y));
-    for (const r of [...p.air, ...p.spikes]) for (let x = r.x0; x <= r.x1; x++) note(x, r.y0);
+    for (const r of [...p.air, ...p.spikes, ...p.voids]) for (let x = r.x0; x <= r.x1; x++) note(x, r.y0);
     for (const s of p.slopes) note(s.c, s.r);
     const out: Rect[] = [];
     for (const [x, y] of top) {
@@ -74,7 +76,7 @@ export function skyRects(p: Plan): Rect[] {
     return out;
 }
 
-const carvedRects = (p: Plan) => [...p.air, ...p.spikes, ...p.slopes.map(s => cell(s.c, s.r)), ...skyRects(p)];
+const carvedRects = (p: Plan) => [...p.air, ...p.spikes, ...p.voids, ...p.slopes.map(s => cell(s.c, s.r)), ...skyRects(p)];
 
 export class Carver {
     readonly tiles = new Uint8Array(GRID_W * GRID_H).fill(TILE_SOLID);
@@ -152,6 +154,7 @@ export class Carver {
         p.air.forEach(r => set(r, TILE_AIR));
         sky.forEach(r => set(r, TILE_AIR, 1));
         p.spikes.forEach(r => set(r, TILE_SPIKE));
+        p.voids.forEach(r => set(r, TILE_VOID));
         p.slopes.forEach(s => set(cell(s.c, s.r), slopeTile(s.rise)));
         p.fill.forEach(r => set(r, TILE_SOLID));
         for (const r of carvedRects(p)) {

@@ -69,7 +69,8 @@ function placeNext(cv: Carver, rng: Rng, cur: Cursor, difficulty: number, placed
     const prefabs = opts.prefabs ?? PREFABS;
     const sections = opts.sections ?? SECTION_TYPES;
     const last = placed[placed.length - 1], before = placed[placed.length - 2];
-    const calm = last.plan.spikes.length > 0 || (before?.plan.spikes.length ?? 0) > 0;
+    const deadly = (p?: Placed) => !!p && (p.plan.spikes.length > 0 || p.plan.voids.length > 0);
+    const calm = deadly(last) || deadly(before);
     const wantOpen = rng.chance(OPEN_CHANCE[last.plan.open ? 1 : 0]);
     const ctxs: GenContext[] = wantOpen
         ? [{ difficulty, calm, open: true }, { difficulty, calm, open: false }]

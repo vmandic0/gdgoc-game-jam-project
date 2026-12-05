@@ -5,7 +5,7 @@ import {
     WALL_RUN_MIN_SPEED, WALL_SLIDE_ACCEL, WALL_UP_GRAVITY,
 } from '../constants';
 import { Level, tileAt } from '../level/level';
-import { slopeRise, TILE_SOLID, TILE_SPIKE } from '../level/tiles';
+import { slopeRise, TILE_SOLID, TILE_SPIKE, TILE_VOID } from '../level/tiles';
 import type { MoveStats } from '../powerups/types';
 import type { Input } from './input';
 
@@ -33,7 +33,7 @@ export interface Body {
     lockDir: -1 | 1;
 }
 
-export interface StepResult { jump: JumpKind | null; landed: boolean; spiked: boolean; wallRun: boolean; }
+export interface StepResult { jump: JumpKind | null; landed: boolean; spiked: boolean; fell: boolean; wallRun: boolean; }
 
 export function newBody(x: number, y: number, airJumps: number): Body {
     return {
@@ -249,14 +249,16 @@ export function stepBody(level: Level, p: Body, input: Input, stats: MoveStats):
     p.wallDir = wall;
     if (p.onGround || p.wallDir !== 0) p.airJumps = stats.airJumps;
 
-    // --- Spikes ---
-    let spiked = false;
-    if (!stats.spikeImmune) {
-        const x0 = Math.floor((p.x + 3) / TILE), x1 = Math.floor((p.x + PLAYER_W - 3) / TILE);
-        const sy0 = Math.floor((p.y + 3) / TILE), sy1 = Math.floor((p.y + PLAYER_H - 1) / TILE);
-        for (let ty = sy0; ty <= sy1 && !spiked; ty++) {
-            for (let tx = x0; tx <= x1; tx++) if (tileAt(level, tx, ty) === TILE_SPIKE) { spiked = true; break; }
+    // --- Spikes and void (spike immunity doesn't help against the void) ---
+    let spiked = false, fell = false;
+    const hx0 = Math.floor((p.x + 3) / TILE), hx1 = Math.floor((p.x + PLAYER_W - 3) / TILE);
+    const hy0 = Math.floor((p.y + 3) / TILE), hy1 = Math.floor((p.y + PLAYER_H - 1) / TILE);
+    for (let ty = hy0; ty <= hy1; ty++) {
+        for (let tx = hx0; tx <= hx1; tx++) {
+            const t = tileAt(level, tx, ty);
+            if (t === TILE_VOID) fell = true;
+            else if (t === TILE_SPIKE && !stats.spikeImmune) spiked = true;
         }
     }
-    return { jump, landed, spiked, wallRun };
+    return { jump, landed, spiked, fell, wallRun };
 }
