@@ -26,6 +26,7 @@ export class MainMenu extends Scene {
             { kind: 'button', label: 'ONLINE', action: () => go('OnlineMenu') },
             { kind: 'button', label: 'SHOP', action: () => this.scene.start('Shop') },
             { kind: 'button', label: 'OPTIONS', action: () => this.scene.start('Options') },
+            { kind: 'button', label: 'CREDITS', action: () => this.scene.start('Credits') },
         ], { x: cx, y: 330, spacing: 56, size: 26 });
 
         if (data?.message) label(this, cx, 680, data.message, 12, '#ff8080');

@@ -150,11 +150,13 @@ to jump over (`src/shared/level/decorate.ts`).
 
 ## Character art
 
-`src/game/assets/characterArt.ts`. Right now every character uses the built-in placeholder
-pixel runner in its colour. To use your own art, put a sprite sheet in
-`public/assets/characters/` and fill in that character's entry: frame size, which frames make
-idle / run / jump / fall / wall, scale, and how many empty pixels are below the feet. The
-hitbox stays 28x60 regardless of the art.
+Each character has its own sprite sheet in `public/assets/characters/` (`red.png`, `green.png`,
+`blue.png`, `yellow.png`: Mario, Luigi, Peach, Daisy; see [Credits](#credits)). The format is in
+the README in that folder. How a sheet is used (which frames make idle / run / jump / fall /
+wall, scale, empty pixels below the feet) is set in `src/game/assets/characterArt.ts`. The
+hitbox stays 28x60 regardless of the art. If a sheet is missing, a built-in pixel runner in the
+character's colour is drawn instead. Shop skins are recolored from these sheets at load time
+(`src/game/assets/skinArt.ts`).
 
 ## Online: how it works
 
@@ -213,3 +215,27 @@ A forgotten PIN can't be reset; delete the user under Authentication to free the
 
 Firebase on its own (free Spark plan) can't run a game server: Cloud Functions need the paid
 plan and can't hold WebSockets. That's why the server goes on Render.
+
+## Credits
+
+The same list is in the game: main menu -> CREDITS.
+
+### Artwork
+
+| Character (file in `public/assets/characters/`) | Made by | Source |
+|---|---|---|
+| Mario (`red.png`) | MarioTheGre | deviantart.com |
+| Luigi (`green.png`) | MarioTheGre's Mario model, recolored by our team | deviantart.com |
+| Princess Peach (`blue.png`) | Hans460 and itsame | mfgg.net |
+| Princess Daisy (`yellow.png`) | the same Peach model, recolored by our team | mfgg.net |
+
+The shop skins (Shadow, Frost, Violet, Emerald) are these same models, recolored in code
+(`src/game/assets/skinArt.ts`) by Claude, an AI assistant.
+
+### Audio
+
+Sources coming soon.
+
+Mario, Luigi, Peach and Daisy belong to Nintendo. This is a hackathon fan project, not
+affiliated with or endorsed by Nintendo.
+

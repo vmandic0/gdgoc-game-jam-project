@@ -2,6 +2,7 @@ import { AUTO, Game, Scale } from 'phaser';
 import { MENU_H, MENU_W } from '../shared/constants';
 import { toggleFullscreen } from './fullscreen';
 import { Boot } from './scenes/Boot';
+import { Credits } from './scenes/Credits';
 import { CourseSelect } from './scenes/CourseSelect';
 import { Game as GameScene } from './scenes/Game';
 import { Lobby } from './scenes/Lobby';
@@ -21,7 +22,7 @@ const config: Phaser.Types.Core.GameConfig = {
     backgroundColor: '#000000',
     pixelArt: true,
     scale: { mode: Scale.FIT, autoCenter: Scale.CENTER_BOTH },
-    scene: [Boot, Preloader, MainMenu, CourseSelect, Options, OnlineMenu, Lobby, GameScene, Overlay, Results, Shop],
+    scene: [Boot, Preloader, MainMenu, CourseSelect, Options, OnlineMenu, Lobby, GameScene, Overlay, Results, Shop, Credits],
 };
 
 const StartGame = (parent: string) => {
