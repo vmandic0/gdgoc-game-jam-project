@@ -26,7 +26,7 @@ export class MainMenu extends Scene {
         ], { x: cx, y: 330, spacing: 56, size: 26 });
 
         label(this, cx, 590, [
-            'SINGLE: race the clock   LOCAL: 2-4 players, one keyboard',
+            'SINGLE: race the clock   LOCAL: 2 players, one keyboard',
             'ONLINE: 2-4 players, different computers',
             'F = fullscreen',
         ].join('\n'), 12);

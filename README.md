@@ -24,7 +24,7 @@ Phaser 4 + TypeScript + Vite in the browser, and a small Node WebSocket server f
 | Mode | Players | How it works |
 |---|---|---|
 | Single player | 1 | Time trial. Dying puts you back on the last safe ground. Best times are saved per course. |
-| Local versus | 2-4, one keyboard | Shared camera follows the leader; fall off screen or hit spikes and you're out. |
+| Local versus | 2, one keyboard | Shared camera follows the leader; fall off screen or hit spikes and you're out. |
 | Online | 2-4, different computers | Same rules. One player creates a room and shares the 4-letter code; others join. The host picks the course and starts. |
 
 Controls: single player / online use arrows or WASD (jump: Up / W / Space, sprint: Shift,
