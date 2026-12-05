@@ -5,9 +5,12 @@ export const TICK_RATE = 60;
 export const DT = 1 / TICK_RATE;
 export const STEP_MS = 1000 / TICK_RATE;
 
-/** Visible world area. 16:9 so it fills most screens when scaled up to fullscreen. */
-export const VIEW_W = 1280;
-export const VIEW_H = 720;
+/** Menu layout size. 16:9 so it fills most screens when scaled up to fullscreen. */
+export const MENU_W = 1280;
+export const MENU_H = 720;
+/** Visible world area during a race: zoomed out 1.25x compared to the menus. */
+export const VIEW_W = 1600;
+export const VIEW_H = 900;
 
 export const TILE = 32;
 export const PLAYER_W = 22;
@@ -16,14 +19,13 @@ export const MAX_PLAYERS = 4;
 
 // --- Horizontal movement (base values; power-ups modify them via MoveStats) ---
 export const RUN_SPEED = 300;
-export const SPRINT_SPEED = 470;
 export const GROUND_ACCEL = 2600;
 export const AIR_ACCEL = 1700;
 export const GROUND_FRICTION = 3000;
 export const AIR_FRICTION = 500;
 /** Momentum: speed above your normal top speed only bleeds off this slowly (per second). */
 export const OVERSPEED_DECAY = 320;
-/** Hard cap on horizontal speed (downhill slopes, dashes and wall runs can push past sprint). */
+/** Hard cap on horizontal speed (downhill slopes, dashes and wall runs can push past run speed). */
 export const MAX_SPEED = 920;
 
 // --- Vertical movement ---
@@ -60,7 +62,14 @@ export const WALL_COYOTE_TICKS = 5;
 // --- Camera / elimination ---
 export const CAMERA_LERP = 0.12;
 export const CAMERA_LOOKAHEAD_NODES = 14;
-export const CAMERA_LOOKAHEAD_WEIGHT = 0.3;
+export const CAMERA_LOOKAHEAD_WEIGHT = 0.3;   // horizontal only
+/** Tiles visible below the followed runner's feet: keeps the view on the map, not the rock underneath. */
+export const CAMERA_ROWS_BELOW = 5;
+/** Once the runner has fallen this far below where they last stood, look further down... */
+export const CAMERA_FALL_MIN_DROP = 2 * TILE;
+export const CAMERA_FALL_LOOK_ROWS = 11;       // ...by this many extra tiles, to see the landing
+/** Versus: the camera moves down to keep lower runners this far above the bottom edge. */
+export const CAMERA_KEEP_MARGIN = 2 * TILE;
 export const OFFSCREEN_MARGIN = 24;
 
 // --- Match ---

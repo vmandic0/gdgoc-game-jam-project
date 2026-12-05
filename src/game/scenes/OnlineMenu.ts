@@ -1,6 +1,6 @@
 import { Scene } from 'phaser';
 import { CHARACTERS, characterById } from '../../shared/characters';
-import { VIEW_W } from '../../shared/constants';
+import { MENU_W } from '../../shared/constants';
 import { isValidRoomCode, ROOM_CODE_LENGTH, ServerMsg } from '../../shared/net';
 import { net } from '../net/NetClient';
 import { getProfile, setProfile } from '../storage/profile';
@@ -15,7 +15,7 @@ export class OnlineMenu extends Scene {
     constructor() { super('OnlineMenu'); }
 
     create(data: { message?: string }) {
-        const cx = VIEW_W / 2;
+        const cx = MENU_W / 2;
         this.busy = false;
         backdrop(this, 'ONLINE');
         const status = label(this, cx, 600, data?.message ?? '', 14, data?.message ? '#ff8080' : '#fcfcfc');

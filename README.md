@@ -1,6 +1,6 @@
 # Void Dash
 
-A 1-4 player platformer race with momentum. Run, sprint, double jump, grab and kick off walls,
+A 1-4 player platformer race with momentum. Run, double jump, grab and kick off walls,
 build speed down slopes and carry it up the next one or straight up a wall, through caves and
 open-air stretches. Get a whole screen ahead of a rival and they're out.
 
@@ -24,11 +24,11 @@ Phaser 4 + TypeScript + Vite in the browser, and a small Node WebSocket server f
 | Mode | Players | How it works |
 |---|---|---|
 | Single player | 1 | Time trial. Dying puts you back on the last safe ground. Best times are saved per course. |
-| Local versus | 2-4, one keyboard | Shared camera follows the leader; fall off screen or hit spikes and you're out. |
+| Local versus | 2, one keyboard | Shared camera follows the leader; fall off screen or hit spikes and you're out. |
 | Online | 2-4, different computers | Same rules. One player creates a room and shares the 4-letter code; others join. The host picks the course and starts. |
 
-Controls: single player / online use arrows or WASD (jump: Up / W / Space, sprint: Shift,
-drop / fast-fall: Down / S, item: E / Q / Enter). Local versus layouts are in `src/game/input/keymaps.ts`. F = fullscreen.
+Controls: single player / online use arrows or WASD (jump: Up / W / Space,
+drop / fast-fall: Down / S, item: E). Local versus layouts are in `src/game/input/keymaps.ts`. F = fullscreen.
 
 ## Running it
 
@@ -82,11 +82,12 @@ Everything is in `src/shared/level/`. You never touch the game code to add level
   (`prefabChance` in `random.ts`, each prefab at most twice per course). You can set
   `minDifficulty`, `weight` and `open` (may have open sky above it) per prefab.
 - **Random sections**: `sections.ts` has the procedural building blocks: corridors (each with
-  one theme: dips, bumps, spike pits, low ceilings, or floating platforms outdoors), rolling
+  one theme: dips, bumps, pits, low ceilings, or floating platforms outdoors), rolling
   hills, valleys, ramps up / down, ramp jumps over a gap, climbs, drops and stairs. Add a new
   kind by adding an entry to `SECTION_TYPES`. The generator avoids repeating a type, keeps
-  spikes out of the two pieces after spikes, and opens pieces to the sky in stretches
+  spikes out of the two pieces after spikes (low walls or flat ground there instead), and opens pieces to the sky in stretches
   (`OPEN_CHANCE`): above an open piece there is nothing but sky.
+  Every hole has spikes on the bottom.
 - **Course list**: `catalog.ts` lists what the menus offer (random, random sprint, designed levels).
 
 Run `npm run playtest` after editing: it validates prefabs and checks that every designed level
@@ -102,13 +103,12 @@ often item boxes give it; `multiplayerOnly` keeps it out of time trials. Its ico
 
 | Power-up | Effect |
 |---|---|
-| Speed Up | run and sprint 40% faster, 5 s |
+| Speed Up | run 40% faster, 5 s |
 | Jump Boost | jump higher, 6 s |
 | Triple Jump | one extra air jump, 8 s |
 | Spike Shield | spikes can't hurt you, 5 s (also blocks Shockwave) |
 | Rocket Dash | instant burst to top speed; hold the direction to keep the momentum |
 | Feather | low gravity, 6 s |
-| Wall Grip | walls barely let you slide and you run further up them, 7 s |
 | Swap | trade places with the runner just ahead (versus only) |
 | Shockwave | everyone ahead of you is slowed for 2.5 s (versus only) |
 

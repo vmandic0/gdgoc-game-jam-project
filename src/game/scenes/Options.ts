@@ -1,6 +1,6 @@
 import { Scene } from 'phaser';
 import { CHARACTERS, characterById } from '../../shared/characters';
-import { VIEW_W } from '../../shared/constants';
+import { MENU_W } from '../../shared/constants';
 import { toggleFullscreen } from '../fullscreen';
 import { getProfile, setProfile } from '../storage/profile';
 import { backdrop, label } from '../ui/backdrop';
@@ -11,7 +11,7 @@ export class Options extends Scene {
     constructor() { super('Options'); }
 
     create() {
-        const cx = VIEW_W / 2;
+        const cx = MENU_W / 2;
         backdrop(this, 'OPTIONS');
         const back = () => this.scene.start('MainMenu');
         new MenuList(this, [

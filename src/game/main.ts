@@ -1,5 +1,5 @@
 import { AUTO, Game, Scale } from 'phaser';
-import { VIEW_H, VIEW_W } from '../shared/constants';
+import { MENU_H, MENU_W } from '../shared/constants';
 import { toggleFullscreen } from './fullscreen';
 import { Boot } from './scenes/Boot';
 import { CourseSelect } from './scenes/CourseSelect';
@@ -13,8 +13,8 @@ import { Results } from './scenes/Results';
 
 const config: Phaser.Types.Core.GameConfig = {
     type: AUTO,
-    width: VIEW_W,
-    height: VIEW_H,
+    width: MENU_W,
+    height: MENU_H,
     parent: 'game-container',
     backgroundColor: '#000000',
     pixelArt: true,

@@ -21,7 +21,7 @@ export class RunnerView {
         this.sprite = scene.add.sprite(0, 0, characterTexture(character), 0)
             .setOrigin(0.5, 1).setScale(this.art.scale).setDepth(depth);
         this.tag = scene.add.text(0, 0, name.toUpperCase(), {
-            fontFamily: FONT, fontSize: 10, color: hex(this.color), stroke: '#000000', strokeThickness: 4,
+            fontFamily: FONT, fontSize: 13, color: hex(this.color), stroke: '#000000', strokeThickness: 5,
         }).setOrigin(0.5, 1).setDepth(depth + 10);
     }
 
@@ -54,7 +54,7 @@ export class RunnerView {
         this.tag.setPosition(feetX, Math.round(y - 6)).setVisible(visible);
     }
 
-    /** A fading copy of the current frame (sprint trail). */
+    /** A fading copy of the current frame (speed trail). */
     ghost() {
         const s = this.sprite;
         const g = this.scene.add.image(s.x, s.y, s.texture.key, s.frame.name).setOrigin(0.5, 1)

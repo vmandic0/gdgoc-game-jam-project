@@ -1,6 +1,6 @@
 import { Scene } from 'phaser';
 import { CHARACTERS } from '../../shared/characters';
-import { VIEW_W } from '../../shared/constants';
+import { MENU_W } from '../../shared/constants';
 import { characterAnim, characterTexture } from '../assets/characterArt';
 import { enterFullscreen } from '../fullscreen';
 import { backdrop, label } from '../ui/backdrop';
@@ -10,7 +10,7 @@ export class MainMenu extends Scene {
     constructor() { super('MainMenu'); }
 
     create(data: { message?: string }) {
-        const cx = VIEW_W / 2;
+        const cx = MENU_W / 2;
         backdrop(this, 'VOID DASH', 80);
         CHARACTERS.forEach((c, i) => {
             const x = cx + (i - (CHARACTERS.length - 1) / 2) * 90;
@@ -26,7 +26,7 @@ export class MainMenu extends Scene {
         ], { x: cx, y: 330, spacing: 56, size: 26 });
 
         label(this, cx, 590, [
-            'SINGLE: race the clock   LOCAL: 2-4 players, one keyboard',
+            'SINGLE: race the clock   LOCAL: 2 players, one keyboard',
             'ONLINE: 2-4 players, different computers',
             'F = fullscreen',
         ].join('\n'), 12);

@@ -1,6 +1,6 @@
 import { PLAYER_H, PLAYER_W, TILE } from '../constants';
 import type { Level } from './level';
-import { computeRacingLine } from './racingLine';
+import { Cell, computeRacingLine } from './racingLine';
 import { slopeTile, TILE_AIR, TILE_SOLID, TILE_SPIKE } from './tiles';
 
 /**
@@ -182,7 +182,7 @@ export class Carver {
     }
 
     /** Crop to the carved area (plus a dirt border the camera can see) and build the Level. */
-    toLevel(meta: { id: string; name: string; seed: number; spawnCells: [number, number][] }): Level {
+    toLevel(meta: { id: string; name: string; seed: number; spawnCells: [number, number][]; border?: Cell }): Level {
         return gridToLevel(this.tiles, GRID_W, GRID_H, {
             ...meta, boxCells: this.boxes, finish: this.finish!, top: Math.max(SKY_TOP, this.routeTop - 16),
         });
@@ -199,6 +199,8 @@ export function gridToLevel(
         id: string; name: string; seed: number; spawnCells: [number, number][]; boxCells: [number, number][]; finish: Rect;
         /** crop the top here instead of just above the highest open cell (sky columns run off the top) */
         top?: number;
+        /** first column runners can use, and the floor row of the start area */
+        border?: Cell;
     },
 ): Level {
     let minX = w, minY = h, maxX = 0, maxY = 0;
@@ -208,7 +210,7 @@ export function gridToLevel(
             minY = Math.min(minY, y); maxY = Math.max(maxY, y);
         }
     }
-    const padX = 24, padY = 16; // > half the view, so the camera never sees past the edge
+    const padX = 32, padY = 20; // padX > half the view width, so the camera never sees past the sides
     const ox = minX - padX, oy = meta.top ?? minY - padY;
     const cols = maxX - minX + 1 + padX * 2, rows = maxY - oy + 1 + padY;
     const out = new Uint8Array(cols * rows).fill(TILE_SOLID);
@@ -227,6 +229,7 @@ export function gridToLevel(
         nodes: line.map(({ c, r }) => ({ x: c * TILE + TILE / 2, y: r * TILE + TILE / 2 })),
         boxes: meta.boxCells.map(([c, r]) => ({ x: px(c), y: py(r) })),
         spawns: meta.spawnCells.map(([c, r]) => ({ x: px(c) + (TILE - PLAYER_W) / 2, y: py(r + 1) - PLAYER_H })),
+        border: meta.border && { x: px(meta.border.c), floor: py(meta.border.r) },
         finish: { x: px(f.x0), y: py(f.y0), w: (f.x1 - f.x0 + 1) * TILE, h: (f.y1 - f.y0 + 1) * TILE },
     };
 }

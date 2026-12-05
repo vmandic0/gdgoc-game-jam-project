@@ -1,5 +1,6 @@
 import {
-    BOX_RESPAWN_TICKS, BOX_SIZE, CAMERA_LERP, CAMERA_LOOKAHEAD_NODES, CAMERA_LOOKAHEAD_WEIGHT, COUNTDOWN_TICKS,
+    BOX_RESPAWN_TICKS, BOX_SIZE, CAMERA_FALL_LOOK_ROWS, CAMERA_FALL_MIN_DROP, CAMERA_KEEP_MARGIN, CAMERA_LERP,
+    CAMERA_LOOKAHEAD_NODES, CAMERA_LOOKAHEAD_WEIGHT, CAMERA_ROWS_BELOW, COUNTDOWN_TICKS,
     OFFSCREEN_MARGIN, PLAYER_H, PLAYER_W, RESPAWN_INVULN_TICKS, TILE, VIEW_H, VIEW_W,
 } from '../constants';
 import { Level, Point, tileAt } from '../level/level';
@@ -24,7 +25,6 @@ export interface PlayerState extends Body {
     finishTick: number;
     item: string | null;
     prevItem: boolean;
-    sprinting: boolean;
     progress: number;
     effects: ActiveEffect[];
     /** last place this runner stood safely (respawn point in time trial) */
@@ -59,14 +59,14 @@ export function createMatch(level: Level, players: PlayerInfo[], rules: Rules, s
         const s = level.spawns[i];
         return {
             ...newBody(s.x, s.y, statsFor([]).airJumps), ...info,
-            alive: true, finished: false, finishTick: -1, item: null, prevItem: false, sprinting: false,
+            alive: true, finished: false, finishTick: -1, item: null, prevItem: false,
             progress: 0, effects: [], safeX: s.x, safeY: s.y, safeProgress: 0, invuln: 0, deaths: 0,
         };
     });
     const c = centre(ps[0]);
     return {
         seed, tick: 0, phase: 'countdown', countdown: COUNTDOWN_TICKS, raceTicks: 0,
-        camX: c.x, camY: c.y, leader: 0, players: ps, boxCooldown: itemBoxes(level, ps.length).map(() => 0),
+        camX: clampToBorder(level, ps[0], c.x), camY: cameraY(ps[0], CAMERA_ROWS_BELOW), leader: 0, players: ps, boxCooldown: itemBoxes(level, ps.length).map(() => 0),
         winner: null, endReason: '', rules, events: [],
     };
 }
@@ -98,13 +98,12 @@ export function stepMatch(s: MatchState, level: Level, inputs: readonly Input[])
     const deaths: { i: number; reason: DeathReason }[] = [];
     s.players.forEach((p, i) => {
         if (!p.alive || p.finished) return;
-        p.sprinting = inputs[i].sprint;
         const r = stepBody(level, p, inputs[i], statsFor(p.effects));
         if (r.jump) s.events.push({ type: 'jump', player: i, kind: r.jump });
         if (r.landed) s.events.push({ type: 'land', player: i });
         updateProgress(level, p);
         if (r.spiked && p.invuln === 0) deaths.push({ i, reason: 'spikes' });
-        else if (p.onGround && !r.spiked) { p.safeX = p.x; p.safeY = p.y; p.safeProgress = p.progress; }
+        else if (p.onGround && !r.onSpikes) { p.safeX = p.x; p.safeY = p.y; p.safeProgress = p.progress; }
         collectBoxes(s, level, p, i);
     });
 
@@ -135,6 +134,16 @@ export function stepMatch(s: MatchState, level: Level, inputs: readonly Input[])
     checkEnd(s, finishedNow, deaths);
 }
 
+/** Camera centre height that leaves `rows` tiles visible under the runner's feet. */
+const cameraY = (p: { y: number }, rows: number) => p.y + PLAYER_H + rows * TILE - VIEW_H / 2;
+
+/** Near the start, the border is the left edge of the screen. */
+function clampToBorder(level: Level, p: { x: number; y: number }, camX: number) {
+    const b = level.border;
+    const nearStart = b && p.x >= b.x && p.y + PLAYER_H <= b.floor + 2 * TILE;
+    return nearStart ? Math.max(camX, b.x + VIEW_W / 2) : camX;
+}
+
 function updateCamera(s: MatchState, level: Level) {
     const racing = s.players.map((p, i) => ({ p, i })).filter(e => e.p.alive);
     if (!racing.length) return;
@@ -144,8 +153,17 @@ function updateCamera(s: MatchState, level: Level) {
     const L = s.players[lead];
     const c = centre(L);
     const ahead = level.nodes[Math.min(level.nodes.length - 1, L.progress + CAMERA_LOOKAHEAD_NODES)];
-    const tx = c.x + (ahead.x - c.x) * CAMERA_LOOKAHEAD_WEIGHT;
-    const ty = c.y + (ahead.y - c.y) * CAMERA_LOOKAHEAD_WEIGHT;
+    const tx = clampToBorder(level, L, c.x + (ahead.x - c.x) * CAMERA_LOOKAHEAD_WEIGHT);
+    const falling = !L.onGround && L.y - L.safeY > CAMERA_FALL_MIN_DROP;
+    let ty = cameraY(L, CAMERA_ROWS_BELOW + (falling ? CAMERA_FALL_LOOK_ROWS : 0));
+    if (s.rules.offscreenElimination) {
+        // Move down to keep lower runners in view, but never so far that the leader leaves the top.
+        const feet = racing.filter(e => !e.p.finished && Math.abs(centre(e.p).x - s.camX) <= VIEW_W / 2)
+            .map(e => e.p.y + PLAYER_H);
+        const include = Math.max(...feet) + CAMERA_KEEP_MARGIN - VIEW_H / 2;
+        const limit = L.y - CAMERA_KEEP_MARGIN + VIEW_H / 2;
+        ty = Math.max(ty, Math.min(include, limit));
+    }
     s.camX += (tx - s.camX) * CAMERA_LERP;
     s.camY += (ty - s.camY) * CAMERA_LERP;
 }

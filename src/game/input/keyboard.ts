@@ -25,7 +25,7 @@ export class KeyboardInput implements InputSource {
         const k = this.keys;
         return {
             left: this.any(k.left), right: this.any(k.right), jump: this.any(k.jump),
-            sprint: this.any(k.sprint), item: this.any(k.item), down: this.any(k.down),
+            item: this.any(k.item), down: this.any(k.down),
         };
     }
 

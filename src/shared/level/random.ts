@@ -18,6 +18,10 @@ export interface RandomLevelOptions {
 
 /** Chance that a piece is open to the sky, after a closed / after an open piece (outdoor stretches). */
 const OPEN_CHANCE = [0.35, 0.75];
+/** Tiles from the invisible start border to the first spawn: ~30% of the screen width. */
+const START_BACK = 14;
+/** Open tiles beyond the border, so there's no wall to grab right behind it. */
+const BEYOND_BORDER = 4;
 /** Roof thickness (tiles) of closed pieces: thick enough that you can't climb on top of it. */
 const ROOF_MIN = 4, ROOF_MAX = 6;
 
@@ -40,8 +44,10 @@ function tryGenerate(seed: number, rng: Rng, opts: RandomLevelOptions): Level | 
     const target = opts.length ?? 480;
     const cv = new Carver();
     let cur: Cursor = { col: GRID_W / 2, floor: GRID_H / 2, dir: 1 };
-    const start = corridor(cur, rng, 14, { difficulty: 0, calm: true, open: true }, false);
-    const spawnCells: [number, number][] = [2, 4, 6, 8].map(k => [cur.col + k, cur.floor - 1]);
+    const border = { c: cur.col + BEYOND_BORDER, r: cur.floor };
+    const start = corridor(cur, rng, BEYOND_BORDER + START_BACK + 12, { difficulty: 0, calm: true, open: true }, false);
+    start.length = 14; // the run-up behind the spawns doesn't count towards the course length
+    const spawnCells: [number, number][] = [0, 2, 4, 6].map(k => [border.c + START_BACK + k, border.r - 1]);
     cv.apply(start);
     cur = start.next;
 
@@ -60,7 +66,7 @@ function tryGenerate(seed: number, rng: Rng, opts: RandomLevelOptions): Level | 
         const a = cur.col + cur.dir * 8, b = cur.col + cur.dir * 17;
         fin.finish = { x0: Math.min(a, b), y0: cur.floor - 6, x1: Math.max(a, b), y1: cur.floor - 1 };
         if (!place(cv, rng, fin, cur)) continue;
-        return cv.toLevel({ id: 'random', name: 'Random', seed, spawnCells });
+        return cv.toLevel({ id: 'random', name: 'Random', seed, spawnCells, border });
     }
     return null;
 }

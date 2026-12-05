@@ -20,7 +20,7 @@ const DECISION_TICKS = 4;
 const STATS = baseStats();
 const ACTIONS: Input[] = [];
 for (const move of [1, -1, 0]) for (const jump of [true, false]) {
-    ACTIONS.push({ left: move < 0, right: move > 0, jump, sprint: false, item: false, down: false });
+    ACTIONS.push({ left: move < 0, right: move > 0, jump, item: false, down: false });
 }
 
 interface Node { b: Body & { progress: number }; tick: number; }

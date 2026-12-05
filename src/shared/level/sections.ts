@@ -5,7 +5,7 @@ import { CORRIDOR_H, Cursor, GRID_H, newPlan, Plan, Rect } from './carver';
  * Random section types for the generator. Each one is a self-contained builder: given where
  * the route currently is, it proposes a Plan. Add a new kind of section by adding an entry
  * to SECTION_TYPES; nothing else needs to change. The generator avoids picking the same type
- * twice in a row, keeps spikes away from the piece right after spikes, and opens pieces to
+ * twice in a row, keeps spikes away from the two pieces after them, and opens pieces to
  * the sky in stretches.
  */
 export interface GenContext {
@@ -55,7 +55,8 @@ type CorridorTheme = 'plain' | 'dips' | 'bumps' | 'pits' | 'stalactites' | 'plat
 
 /**
  * Straight corridor. Gets at most one kind of feature, so pieces read clearly:
- * dips (fall in, jump out), bumps, spike pits, low ceilings or (outdoors) platforms over a dip.
+ * dips and pits (holes with spikes), bumps (low walls), low ceilings or (outdoors) platforms over
+ * spikes. In calm pieces there are no holes, and bumps take the place of dips.
  */
 export function corridor(c: Cursor, rng: Rng, len: number, ctx: GenContext, features = true): Plan {
     const H = ctx.open ? CORRIDOR_H : rng.int(5, 8);
@@ -68,11 +69,11 @@ export function corridor(c: Cursor, rng: Rng, len: number, ctx: GenContext, feat
     const d = ctx.difficulty;
     const theme = pickWeighted<CorridorTheme>(rng, [
         ['plain', 3],
-        ['dips', 3],
-        ['bumps', 2],
+        ['dips', ctx.calm ? 0 : 3],
+        ['bumps', ctx.calm ? 5 : 2],
         ['pits', ctx.calm ? 0 : 1 + 2.5 * d],
         ['stalactites', !ctx.open && H >= 7 ? 2 : 0],
-        ['platforms', ctx.open && len >= 16 ? 4 : 0],
+        ['platforms', ctx.open && len >= 16 && !ctx.calm && d > 0.35 ? 4 : 0],
     ]);
     p.kind = `corridor:${theme}`;
     const busy = new Set<number>();
@@ -81,7 +82,9 @@ export function corridor(c: Cursor, rng: Rng, len: number, ctx: GenContext, feat
     if (theme === 'dips') {
         for (const [i, w] of spots(rng, len, rng.int(1, 2), () => rng.int(3, 6), 5)) {
             const [a, b] = cols(c, i, w);
-            p.air.push({ x0: a, y0: c.floor, x1: b, y1: c.floor + rng.int(1, 3) });
+            const depth = rng.int(2, 4);
+            p.air.push({ x0: a, y0: c.floor, x1: b, y1: c.floor + depth - 1 });
+            p.spikes.push({ x0: a, y0: c.floor + depth, x1: b, y1: c.floor + depth });
             mark(i, w);
         }
     } else if (theme === 'bumps') {
@@ -104,11 +107,11 @@ export function corridor(c: Cursor, rng: Rng, len: number, ctx: GenContext, feat
             p.fill.push({ x0: a, y0: c.floor - H, x1: b, y1: c.floor - H + rng.int(1, H - 5) });
         }
     } else if (theme === 'platforms') {
-        // A wide dip with floating platforms at the old floor height; spikes below only later on.
+        // A wide drop onto spikes, with floating platforms at the old floor height.
         const depth = rng.int(3, 4);
         const [a, b] = cols(c, 4, len - 8);
         p.air.push({ x0: a, y0: c.floor, x1: b, y1: c.floor + depth - 1 });
-        if (!ctx.calm && d > 0.35 && rng.chance(0.35)) p.spikes.push({ x0: a, y0: c.floor + depth, x1: b, y1: c.floor + depth });
+        p.spikes.push({ x0: a, y0: c.floor + depth, x1: b, y1: c.floor + depth });
         for (let i = 4 + rng.int(3, 4); i < len - 7; i += rng.int(5, 7)) {
             const [pa, pb] = cols(c, i, rng.int(2, 3));
             p.fill.push({ x0: pa, y0: c.floor, x1: pb, y1: c.floor });
@@ -129,7 +132,7 @@ type Seg = ['flat', number] | ['up', number] | ['down', number] | ['gap', number
 /**
  * Ground made of flats and 45 degree slopes (and gaps), walked column by column.
  * 'up'/'down' change the floor by one tile per column; 'gap' is a pit of the given depth
- * that you jump over (or fall in and climb out: no spikes).
+ * with spikes on the bottom that you have to jump over.
  */
 export function terrain(c: Cursor, rng: Rng, kind: string, segs: Seg[], ctx: GenContext): Plan {
     const H = ctx.open ? CORRIDOR_H : rng.int(6, 7);
@@ -137,6 +140,10 @@ export function terrain(c: Cursor, rng: Rng, kind: string, segs: Seg[], ctx: Gen
     let col = c.col, floor = c.floor;
     const flats: [number, number][] = [];
     for (const seg of segs) {
+        if (seg[0] === 'gap') {
+            const [a, b] = cols({ col, floor, dir: c.dir }, 0, seg[1]);
+            p.spikes.push({ x0: a, y0: floor + seg[2], x1: b, y1: floor + seg[2] });
+        }
         for (let i = 0; i < seg[1]; i++, col += c.dir) {
             switch (seg[0]) {
                 case 'flat':
@@ -275,9 +282,9 @@ export const SECTION_TYPES: SectionType[] = [
         ], ctx),
     },
     {
-        // Run up a ramp and fly over a gap (miss it and you climb out of the pit).
+        // Run up a ramp and fly over a spiked gap.
         id: 'ramp-jump',
-        weight: (_, ctx) => (ctx.open ? 9 : 4),
+        weight: (_, ctx) => (ctx.calm ? 0 : ctx.open ? 9 : 4),
         build: (c, rng, ctx) => terrain(c, rng, 'ramp-jump', [
             ['flat', rng.int(3, 5)], ['up', rng.int(2, 3)], ['gap', rng.int(4, 7), rng.int(3, 4)], ['flat', rng.int(5, 7)],
         ], ctx),
