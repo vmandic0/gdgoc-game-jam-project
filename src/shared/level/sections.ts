@@ -59,7 +59,7 @@ type CorridorTheme = 'plain' | 'dips' | 'bumps' | 'pits' | 'stalactites' | 'plat
  * spikes. In calm pieces there are no holes, and bumps take the place of dips.
  */
 export function corridor(c: Cursor, rng: Rng, len: number, ctx: GenContext, features = true): Plan {
-    const H = ctx.open ? CORRIDOR_H : rng.int(5, 8);
+    const H = ctx.open ? CORRIDOR_H : rng.int(6, 8);
     const [x0, x1] = cols(c, 0, len);
     const p = newPlan('corridor', { col: colAt(c, len), floor: c.floor, dir: c.dir }, ctx.open);
     p.air.push({ x0, y0: c.floor - H, x1, y1: c.floor - 1 });
@@ -69,9 +69,9 @@ export function corridor(c: Cursor, rng: Rng, len: number, ctx: GenContext, feat
     const d = ctx.difficulty;
     const theme = pickWeighted<CorridorTheme>(rng, [
         ['plain', 3],
-        ['dips', ctx.calm ? 0 : 3],
+        ['dips', ctx.calm ? 0 : 6],
         ['bumps', ctx.calm ? 5 : 2],
-        ['pits', ctx.calm ? 0 : 1 + 2.5 * d],
+        ['pits', ctx.calm ? 0 : 4 + 3 * d],
         ['stalactites', !ctx.open && H >= 7 ? 2 : 0],
         ['platforms', ctx.open && len >= 16 && !ctx.calm && d > 0.35 ? 4 : 0],
     ]);
@@ -111,6 +111,30 @@ export function corridor(c: Cursor, rng: Rng, len: number, ctx: GenContext, feat
             const [pa, pb] = cols(c, i, rng.int(2, 3));
             p.fill.push({ x0: pa, y0: c.floor, x1: pb, y1: c.floor });
         }
+    }
+    return p;
+}
+
+/** Wide tunnel with a one-tile walkway above the floor: a ramp leads up to it and gaps let you drop back down. */
+function layeredCorridor(c: Cursor, rng: Rng, ctx: GenContext): Plan {
+    const len = rng.int(30, 38);
+    const rise = 4;
+    const gap = rng.chance(0.5) ? 2 : 3;
+    const [x0, x1] = cols(c, 0, len);
+    const p = newPlan('layered-corridor', { col: colAt(c, len), floor: c.floor, dir: c.dir }, ctx.open);
+    p.air.push({ x0, y0: c.floor - 8, x1, y1: c.floor - 1 });
+    p.length = len;
+    for (let i = 0; i < rise; i++) {
+        const col = colAt(c, 2 + i);
+        p.slopes.push({ c: col, r: c.floor - 1 - i, rise: c.dir });
+        if (i > 0) p.fill.push({ x0: col, y0: c.floor - i, x1: col, y1: c.floor - 1 });
+    }
+    const end = len - 5;
+    for (let i = 2 + rise; i < end;) {
+        const w = Math.min(rng.int(3, 4), end - i);
+        const [a, b] = cols(c, i, w);
+        p.fill.push({ x0: a, y0: c.floor - rise, x1: b, y1: c.floor - rise });
+        i += w + gap;
     }
     return p;
 }
@@ -181,11 +205,27 @@ export function shaft(c0: Cursor, rng: Rng, up: boolean, dist: number, width: nu
     // Small ledges in tall, wide climbs give a breather between wall jumps.
     if (up && width >= 5 && dist >= 9) {
         let left = rng.chance(0.5);
-        for (let r = c.floor - 4; r > newFloor + 2; r -= 4) {
+        const spacing = rng.chance(0.5) ? 3 : 4;
+        for (let r = c.floor - spacing; r > newFloor + 2; r -= spacing) {
             const w = rng.int(1, 2);
             p.fill.push(left ? { x0, y0: r, x1: x0 + w - 1, y1: r } : { x0: x1 - w + 1, y0: r, x1, y1: r });
             left = !left;
         }
+    } else if (!up && width >= 5 && dist >= 10 && rng.chance(0.5)) {
+        let left = rng.chance(0.5);
+        const spacing = rng.chance(0.5) ? 4 : 6;
+        for (let r = c.floor + 3; r < newFloor - 3; r += spacing) {
+            const w = rng.int(1, 2);
+            p.fill.push(left ? { x0, y0: r, x1: x0 + w - 1, y1: r } : { x0: x1 - w + 1, y0: r, x1, y1: r });
+            left = !left;
+        }
+    }
+    // Spikes in a hole at the bottom, leaving the two columns by the entry (climb) or exit (drop) safe.
+    if (!ctx.calm && width >= 5 && rng.chance(up ? 0.4 : 0.65)) {
+        const bottom = up ? c.floor : newFloor;
+        const [a, b] = cols(c, up || exitDir !== c.dir ? 2 : 0, width - 2);
+        p.air.push({ x0: a, y0: bottom, x1: b, y1: bottom });
+        p.spikes.push({ x0: a, y0: bottom + 1, x1: b, y1: bottom + 1 });
     }
     // Include the landing so a shaft is only placed if its exit has room.
     const landing = corridor(p.next, rng, 6, { ...ctx, open: false }, false);
@@ -214,7 +254,7 @@ export function stairs(c: Cursor, rng: Rng, steps: number, up: boolean, ctx: Gen
 }
 
 /** Exit direction for shafts: the route trends rightward overall so it rarely boxes itself in. */
-const exitFor = (c: Cursor, rng: Rng): 1 | -1 => (rng.chance(c.dir === 1 ? 0.6 : 0.85) ? 1 : -1);
+const exitFor = (c: Cursor, rng: Rng): 1 | -1 => (rng.chance(c.dir === 1 ? 0.75 : 0.9) ? 1 : -1);
 /** >0 when the route is low on the grid (prefer going up), <0 when high. */
 const drift = (c: Cursor) => (c.floor - GRID_H / 2) / 60;
 const upWeight = (c: Cursor, w: number) => Math.max(w * 0.2, w + w * 0.7 * drift(c));
@@ -223,13 +263,18 @@ const downWeight = (c: Cursor, w: number) => Math.max(w * 0.2, w - w * 0.7 * dri
 export const SECTION_TYPES: SectionType[] = [
     {
         id: 'corridor',
-        weight: () => 26,
-        build: (c, rng, ctx) => corridor(c, rng, rng.int(ctx.open ? 10 : 7, 22), ctx),
+        weight: () => 14,
+        build: (c, rng, ctx) => corridor(c, rng, rng.chance(0.3) ? rng.int(24, 36) : rng.int(ctx.open ? 10 : 7, 22), ctx),
+    },
+    {
+        id: 'layered-corridor',
+        weight: () => 12,
+        build: (c, rng, ctx) => layeredCorridor(c, rng, ctx),
     },
     {
         // Rolling hills: slopes up and down. Speed builds on the way down.
         id: 'hills',
-        weight: (_, ctx) => (ctx.open ? 18 : 9),
+        weight: (_, ctx) => (ctx.open ? 6 : 3),
         build: (c, rng, ctx) => {
             const segs: Seg[] = [['flat', rng.int(1, 3)]];
             for (let k = rng.int(2, 4); k > 0; k--) {
@@ -241,7 +286,7 @@ export const SECTION_TYPES: SectionType[] = [
     {
         // Down one slope and up the other: carry your speed through the bottom.
         id: 'valley',
-        weight: () => 12,
+        weight: () => 4,
         build: (c, rng, ctx) => {
             const k = rng.int(3, 6);
             return terrain(c, rng, 'valley', [
@@ -250,50 +295,61 @@ export const SECTION_TYPES: SectionType[] = [
         },
     },
     {
+        // Slopes down both sides into a hole with spikes at the bottom: \_/
+        id: 'spike-valley',
+        weight: (_, ctx) => (ctx.calm ? 0 : 8),
+        build: (c, rng, ctx) => {
+            const k = rng.int(2, 4);
+            return terrain(c, rng, 'spike-valley', [
+                ['flat', 2], ['down', k], ['gap', rng.int(3, 6), rng.int(1, 2)], ['up', k], ['flat', 2],
+            ], ctx);
+        },
+    },
+    {
         id: 'ramp-up',
         weight: c => upWeight(c, 10),
         build: (c, rng, ctx) => terrain(c, rng, 'ramp-up', [
-            ['flat', rng.int(1, 3)], ['up', rng.int(3, 7)], ['flat', rng.int(2, 4)],
+            ['flat', rng.int(1, 3)], ['up', rng.int(6, 14)], ['flat', rng.int(2, 4)],
         ], ctx),
     },
     {
         id: 'ramp-down',
         weight: c => downWeight(c, 10),
         build: (c, rng, ctx) => terrain(c, rng, 'ramp-down', [
-            ['flat', rng.int(1, 3)], ['down', rng.int(3, 7)], ['flat', rng.int(2, 4)],
+            ['flat', rng.int(1, 3)], ['down', rng.int(6, 14)], ['flat', rng.int(2, 4)],
         ], ctx),
     },
     {
         // Run up a ramp and fly over a spiked gap.
         id: 'ramp-jump',
-        weight: (_, ctx) => (ctx.calm ? 0 : ctx.open ? 9 : 4),
+        weight: (_, ctx) => (ctx.calm ? 0 : ctx.open ? 8 : 4),
         build: (c, rng, ctx) => terrain(c, rng, 'ramp-jump', [
             ['flat', rng.int(3, 5)], ['up', rng.int(2, 3)], ['gap', rng.int(4, 7), rng.int(3, 4)], ['flat', rng.int(5, 7)],
         ], ctx),
     },
     {
         id: 'climb',
-        weight: c => upWeight(c, 14),
+        weight: c => upWeight(c, 48),
         build: (c, rng, ctx) => {
             const exit = exitFor(c, rng);
             // Climbing up and doubling back over the corridor you came from needs a tall shaft:
             // the solver shows 7-9 tiles is impossible (no wall to jump off).
-            return shaft(c, rng, true, rng.int(exit === c.dir ? 7 : 11, 16), rng.int(4, 6), exit, ctx);
+            return shaft(c, rng, true, rng.int(exit === c.dir ? 14 : 16, 30), rng.int(5, 7), exit, ctx);
         },
     },
     {
         id: 'drop',
-        weight: c => downWeight(c, 11),
-        build: (c, rng, ctx) => shaft(c, rng, false, rng.int(6, 14), rng.int(4, 6), exitFor(c, rng), ctx),
+        weight: c => downWeight(c, 48),
+        build: (c, rng, ctx) => shaft(c, rng, false, rng.int(14, 32), rng.int(5, 7), exitFor(c, rng), ctx),
     },
     {
         id: 'stairs-up',
-        weight: c => upWeight(c, 8),
-        build: (c, rng, ctx) => stairs(c, rng, rng.int(3, 5), true, ctx, rng.chance(0.4)),
+        weight: c => upWeight(c, 14),
+        build: (c, rng, ctx) => stairs(c, rng, rng.int(5, 8), true, ctx, rng.chance(0.4)),
     },
     {
         id: 'stairs-down',
-        weight: c => downWeight(c, 8),
-        build: (c, rng, ctx) => stairs(c, rng, rng.int(3, 5), false, ctx),
+        weight: c => downWeight(c, 14),
+        build: (c, rng, ctx) => stairs(c, rng, rng.int(5, 8), false, ctx),
     },
 ];

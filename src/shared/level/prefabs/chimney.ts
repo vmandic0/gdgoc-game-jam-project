@@ -4,6 +4,7 @@ import type { PrefabDef } from '../prefab';
 export const chimney: PrefabDef = {
     id: 'chimney',
     minDifficulty: 0.15,
+    weight: 0.9,
     rows: [
         '########',
         '#.......',

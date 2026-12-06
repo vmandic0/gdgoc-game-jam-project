@@ -10,8 +10,9 @@ const MAX_PLATFORM = 5;
 /** Share of a platform that is power-up blocks: between 1/5 and 3/5. */
 const MIN_SHARE = 0.2, MAX_SHARE = 0.6;
 const PLATFORM_ABOVE = 4;
-const PLATFORM_CHANCE = 0.6, PIPE_CHANCE = 0.35;
-const SPACING = 7;
+const PLATFORM_CHANCE = 0.9, PIPE_CHANCE = 0.7;
+const SPACING = 4;
+const WALL_BLOCK_CHANCE = 0;
 
 export function decorate(
     tiles: Uint8Array, w: number, h: number, seed: number, keepClear: (c: number, r: number) => boolean,
@@ -30,7 +31,7 @@ export function decorate(
     for (let floor = 8; floor < h; floor++) {
         for (let c = 2; c < w - 8; c++) {
             if (at(c, floor) !== TILE_SOLID || at(c, floor - 1) !== TILE_AIR) continue;
-            if (rng.chance(PIPE_CHANCE) && flat(c - 3, c + 4, floor, 6)) {
+            if (rng.chance(PIPE_CHANCE) && flat(c - 2, c + 3, floor, 6)) {
                 for (let dc = 0; dc < 2; dc++) for (let k = 1; k <= 2; k++) tiles[(floor - k) * w + c + dc] = TILE_PIPE;
                 c += 2 + SPACING;
                 continue;
@@ -45,6 +46,25 @@ export function decorate(
                 if (isItem) items.push([c + k, row]);
             });
             c += len + SPACING;
+        }
+    }
+    // Award blocks on the walls of tall, wide shafts: wall-jumping up the side hits them from below.
+    const shaftWall = (c: number, r: number, side: -1 | 1) => {
+        for (let k = -4; k <= 4; k++) {
+            if (Math.abs(k) <= 3 && at(c + side, r + k) !== TILE_SOLID) return false;
+            for (let dx = 0; dx <= 3; dx++) if (at(c - side * dx, r + k) !== TILE_AIR) return false;
+        }
+        return true;
+    };
+    for (let c = 2; c < w - 2; c++) {
+        for (let r = 8; r < h - 8; r++) {
+            for (const side of [-1, 1] as const) {
+                if (!shaftWall(c, r, side) || keepClear(c, r) || !rng.chance(WALL_BLOCK_CHANCE)) continue;
+                tiles[r * w + c] = TILE_ITEM;
+                items.push([c, r]);
+                r += 8;
+                break;
+            }
         }
     }
     return items;

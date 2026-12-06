@@ -17,7 +17,7 @@ export interface RandomLevelOptions {
 }
 
 /** Chance that a piece is open to the sky, after a closed / after an open piece (outdoor stretches). */
-const OPEN_CHANCE = [0.35, 0.75];
+const OPEN_CHANCE = [0.25, 0.6];
 /** Tiles from the invisible start border to the first spawn: ~30% of the screen width. */
 const START_BACK = 14;
 /** Open tiles beyond the border, so there's no wall to grab right behind it. */
@@ -75,7 +75,7 @@ function placeNext(cv: Carver, rng: Rng, cur: Cursor, difficulty: number, placed
     const prefabs = opts.prefabs ?? PREFABS;
     const sections = opts.sections ?? SECTION_TYPES;
     const last = placed[placed.length - 1], before = placed[placed.length - 2];
-    const calm = last.plan.spikes.length > 0 || (before?.plan.spikes.length ?? 0) > 0;
+    const calm = last.plan.spikes.length > 0;
     const wantOpen = rng.chance(OPEN_CHANCE[last.plan.open ? 1 : 0]);
     const ctxs: GenContext[] = wantOpen
         ? [{ difficulty, calm, open: true }, { difficulty, calm, open: false }]
@@ -84,15 +84,28 @@ function placeNext(cv: Carver, rng: Rng, cur: Cursor, difficulty: number, placed
     const candidates: { type: string; make: () => Plan }[] = [];
     // Maybe a prefab first (each one only a couple of times per course)...
     const uses = (id: string) => placed.filter(p => p.type === `prefab:${id}`).length;
-    const usable = prefabs.filter(p => (p.minDifficulty ?? 0) <= difficulty && uses(p.id) < (opts.prefabMaxUses ?? 2)
+    const usable = prefabs.filter(p => (p.minDifficulty ?? 0) <= difficulty && uses(p.id) < (opts.prefabMaxUses ?? 3)
         && last.type !== `prefab:${p.id}`);
-    if (usable.length && rng.chance(opts.prefabChance ?? 0.15)) {
+    if (usable.length && rng.chance(opts.prefabChance ?? 0.4)) {
         for (const def of weightedOrder(rng, usable.map(p => [p, p.weight ?? 1]))) {
             candidates.push({ type: `prefab:${def.id}`, make: () => prefabPlan(def, cur, wantOpen && !!def.open) });
         }
     }
     // ...then random sections in weighted random order. Recently used types are much less likely.
-    const variety = (id: string) => (last.type === id ? 0.1 : 1) * (before?.type === id ? 0.4 : 1);
+    const direction = (id: string) => {
+        if (['climb', 'ramp-up', 'stairs-up'].includes(id)) return 'up';
+        if (['drop', 'ramp-down', 'stairs-down'].includes(id)) return 'down';
+        if (['corridor', 'layered-corridor', 'hills', 'valley', 'spike-valley', 'ramp-jump'].includes(id)) return 'horizontal';
+        return null;
+    };
+    let horizontalRun = 0;
+    for (let i = placed.length - 1; i > 0 && direction(placed[i].type) === 'horizontal'; i--) horizontalRun++;
+    const sloped = (id: string) => ['hills', 'valley', 'spike-valley', 'ramp-up', 'ramp-down', 'ramp-jump'].includes(id);
+    let slopeRun = 0;
+    for (let i = placed.length - 1; i > 0 && sloped(placed[i].type); i--) slopeRun++;
+    const variety = (id: string) => (last.type === id ? 0.1 : 1) * (before?.type === id ? 0.4 : 1)
+        * (sloped(id) ? 0.08 ** slopeRun : 1)
+        * (direction(id) === 'horizontal' ? 0.35 ** horizontalRun : direction(id) && direction(id) === direction(last.type) ? 0.4 : 1);
     for (const type of weightedOrder(rng, sections.map(s => [s, s.weight(cur, ctxs[0]) * variety(s.id)]))) {
         for (const ctx of ctxs) {
             for (let t = 0; t < (ctx.open ? 6 : 8); t++) candidates.push({ type: type.id, make: () => type.build(cur, rng, ctx) });
