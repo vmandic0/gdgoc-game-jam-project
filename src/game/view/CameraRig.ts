@@ -16,6 +16,11 @@ const ZONE_BANDS = [18, 40, 80, 140];
 const ZONE_STEP = 24;
 /** After finishing, your view zooms in on your runner this much. */
 const CHEER_ZOOM = 2.1;
+/**
+ * Once you get moving, your view leans toward where the course goes next: the racing line
+ * this many nodes (tiles) ahead, this share of the way, at most this far, full at this speed.
+ */
+const LEAD_NODES = 10, LEAD_SHARE = 0.55, LEAD_MAX_X = 210, LEAD_MAX_Y = 110, LEAD_FULL_SPEED = 260;
 /** In versus, your view stays where you were knocked out for this long before moving on. */
 const OUT_HOLD_TICKS = Math.round(1.3 * TICK_RATE);
 
@@ -41,6 +46,8 @@ interface View {
     watch: number | null;
     zoom: number;
     angle: number;
+    /** current lean toward the course ahead (eased) */
+    lead: Vec;
 }
 
 /**
@@ -60,7 +67,7 @@ export class CameraRig {
             camera.setViewport(0, i * h, VIEW_W, h).setZoom(VIEW_ZOOM);
             return {
                 camera, player, offset: { x: 0, y: 0 }, last: null, zone: scene.add.graphics().setDepth(500), watch: null,
-                zoom: VIEW_ZOOM, angle: 0,
+                zoom: VIEW_ZOOM, angle: 0, lead: { x: 0, y: 0 },
             };
         });
         for (const v of this.views) for (const other of this.views) if (other !== v) other.camera.ignore(v.zone);
@@ -151,9 +158,23 @@ export class CameraRig {
             }
             v.last = { ...target };
             v.offset.x *= decay; v.offset.y *= decay;
-            let x = target.x + v.offset.x;
+
+            // Lean toward where the course goes, more the faster you move (none standing still).
+            let leadX = 0, leadY = 0;
+            if (following) {
+                const nodes = this.level.nodes;
+                const ahead = nodes[Math.min(nodes.length - 1, p.progress + LEAD_NODES)];
+                const moving = Math.min(1, Math.hypot(p.vx, p.vy) / LEAD_FULL_SPEED);
+                leadX = PMath.Clamp((ahead.x - me.x) * LEAD_SHARE, -LEAD_MAX_X, LEAD_MAX_X) * moving;
+                leadY = PMath.Clamp((ahead.y - me.y) * LEAD_SHARE, -LEAD_MAX_Y, LEAD_MAX_Y) * moving;
+            }
+            const leadEase = 1 - Math.pow(0.95, delta / 16.7);
+            v.lead.x += (leadX - v.lead.x) * leadEase;
+            v.lead.y += (leadY - v.lead.y) * leadEase;
+
+            let x = target.x + v.offset.x + v.lead.x;
             // Zoomed in on a finisher, frame them a bit lower so the flip fits.
-            const y = target.y + v.offset.y - (cheering ? 30 : 0);
+            const y = target.y + v.offset.y + v.lead.y - (cheering ? 30 : 0);
             // Near the start, the invisible border is the left edge of the screen. Not in split
             // screen: there it would hold both views still while their runners move.
             const b = this.level.border;

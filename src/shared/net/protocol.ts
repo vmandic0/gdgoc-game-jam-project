@@ -9,7 +9,7 @@ import type { MatchState, PlayerInfo } from '../sim/match';
  * whole match. Clients predict their own runner locally so controls feel instant.
  */
 
-export const PROTOCOL_VERSION = 8; // bump whenever the simulation changes: old clients would mispredict
+export const PROTOCOL_VERSION = 9; // bump whenever the simulation changes: old clients would mispredict
 export const ROOM_CODE_LENGTH = 4;
 export const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no I/O/0/1 to avoid mix-ups
 
@@ -20,6 +20,8 @@ export type ClientMsg =
     | { t: 'create'; v: number; name: string; character: string }
     | { t: 'join'; v: number; code: string; name: string; character: string }
     | { t: 'setLevel'; levelId: string }
+    /** host only: turn the elimination zone on / off */
+    | { t: 'setZone'; on: boolean }
     | { t: 'start' }
     /** lobby: skins you want to wear; `token` proves you own them */
     | { t: 'wear'; token: string; skins: string[] }
@@ -39,8 +41,9 @@ export type MatchSnapshot = Omit<MatchState, 'events'>;
 
 export type ServerMsg =
     | { t: 'error'; message: string }
-    | { t: 'lobby'; code: string; you: number; host: number; players: LobbyPlayer[]; levelId: string; inMatch: boolean }
-    | { t: 'start'; levelId: string; seed: number; you: number; players: PlayerInfo[] }
+    /** `zone`: whether falling too far behind knocks you out */
+    | { t: 'lobby'; code: string; you: number; host: number; players: LobbyPlayer[]; levelId: string; zone: boolean; inMatch: boolean }
+    | { t: 'start'; levelId: string; seed: number; you: number; players: PlayerInfo[]; zone: boolean }
     /** `ack` = last input sequence number of yours the server has applied */
     | { t: 'snap'; ack: number; state: MatchSnapshot; events: GameEvent[] }
     | { t: 'pong'; at: number }

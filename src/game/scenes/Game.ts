@@ -103,7 +103,7 @@ export class Game extends Scene {
                 // The host restarted the race.
                 net.on('start', m => {
                     offs.forEach(o => o());
-                    this.scene.restart({ session: new OnlineSession(net, m.levelId, m.seed, m.you, m.players) });
+                    this.scene.restart({ session: new OnlineSession(net, m.levelId, m.seed, m.you, m.players, m.zone) });
                 }),
             );
         }

@@ -60,7 +60,7 @@ export class Lobby extends Scene {
             net.on('lobby', m => { this.lobby = m; this.render(); }),
             net.on('error', m => this.info.setText(m.message).setColor('#ff8080')),
             net.on('start', m => {
-                const session = new OnlineSession(net, m.levelId, m.seed, m.you, m.players);
+                const session = new OnlineSession(net, m.levelId, m.seed, m.you, m.players, m.zone);
                 // A swap that was still open when the race began counts as declined: say so.
                 const note = this.swapNote.text.startsWith('Race started') ? this.swapNote.text : undefined;
                 this.scene.start('Game', { session, notice: note });
@@ -133,19 +133,25 @@ export class Lobby extends Scene {
                         net.send({ t: 'setLevel', levelId: LEVELS[(i + d + LEVELS.length) % LEVELS.length].id });
                     },
                 },
+                {
+                    kind: 'choice', label: 'DEATH ZONE', value: () => (this.lobby.zone ? 'ON' : 'OFF'),
+                    hint: () => 'ON: fall a screen behind the leader and you are out. OFF: only spikes knock you out.',
+                    change: () => net.send({ t: 'setZone', on: !this.lobby.zone }),
+                },
                 { kind: 'button', label: 'START RACE', enabled: () => l.players.length >= 2, action: () => net.send({ t: 'start' }) },
                 { kind: 'button', label: 'LEAVE', action: leave },
-            ], { x: cx, y: 480, spacing: 50, size: 20, onBack: leave });
-            this.menu.select(keep ?? (l.players.length >= 2 ? 1 : 0));
+            ], { x: cx, y: 460, spacing: 46, size: 20, onBack: leave });
+            this.menu.select(keep ?? (l.players.length >= 2 ? 2 : 0));
             this.info.setText(l.players.length < 2 ? 'Waiting for at least one more player...' : `${l.players.length} players ready`).setColor('#fcfcfc');
         } else {
             this.menu = new MenuList(this, [
                 // Read only: just shows the course (hover for its description).
                 { kind: 'button', label: `COURSE: ${levelEntry(l.levelId).name.toUpperCase()}`, hint, action: () => {} },
+                { kind: 'button', label: `DEATH ZONE: ${l.zone ? 'ON' : 'OFF'}`, action: () => {} },
                 { kind: 'button', label: 'LEAVE', action: leave },
-            ], { x: cx, y: 480, spacing: 100, size: 20, onBack: leave });
-            this.menu.select(1);
-            label(this, cx, 530, 'Waiting for the host to start...', 14);
+            ], { x: cx, y: 460, spacing: 46, size: 20, onBack: leave });
+            this.menu.select(2);
+            label(this, cx, 620, 'Waiting for the host to start...', 14);
             this.info.setText('');
         }
         this.children.list.filter(o => !before.has(o)).forEach(o => o.setData('menu', true));

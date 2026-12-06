@@ -46,11 +46,11 @@ export class OnlineSession implements MatchSession {
     private unsub: (() => void)[] = [];
 
     /** Create right when the server's 'start' message arrives, so no snapshot is missed. */
-    constructor(private net: NetClient, readonly levelId: string, readonly seed: number, readonly you: number, players: PlayerInfo[]) {
+    constructor(private net: NetClient, readonly levelId: string, readonly seed: number, readonly you: number, players: PlayerInfo[], zone = true) {
         this.level = withStartPlatforms(buildLevel(levelId, seed), players.length);
         this.local = [{ player: you, keys: SOLO_KEYMAP.label }];
         // Same deterministic start the server builds, so there's something to draw immediately.
-        this.state = createMatch(this.level, players, rulesFor('online', players.length), seed);
+        this.state = createMatch(this.level, players, rulesFor('online', players.length, { zone }), seed);
         this.me = pickBody(this.state.players[you]);
         this.prevMe = { x: this.me.x, y: this.me.y };
         this.unsub.push(net.on('snap', m => this.onSnapshot(m.state, m.events, m.ack)));

@@ -13,14 +13,20 @@ export interface Rules {
     endWhenOneLeft: boolean;
 }
 
-export function rulesFor(mode: GameMode, playerCount: number): Rules {
+/** Room settings that change the rules (online lobby). */
+export interface RuleOptions {
+    /** versus: the elimination zone is on (default) */
+    zone?: boolean;
+}
+
+export function rulesFor(mode: GameMode, playerCount: number, options: RuleOptions = {}): Rules {
     const versus = playerCount > 1;
     switch (mode) {
         case 'single':
             return { offscreenElimination: false, respawnOnDeath: true, endWhenOneLeft: false };
         case 'local':
         case 'online':
-            return { offscreenElimination: versus, respawnOnDeath: !versus, endWhenOneLeft: versus };
+            return { offscreenElimination: versus && options.zone !== false, respawnOnDeath: !versus, endWhenOneLeft: versus };
     }
 }
 
