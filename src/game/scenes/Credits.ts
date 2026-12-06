@@ -11,8 +11,7 @@ const ARTWORK = [
     { look: 'blue', who: 'PRINCESS PEACH', from: 'by Hans460 and itsame (mfgg.net)' },
     { look: 'yellow', who: 'PRINCESS DAISY', from: 'recolor of that Peach model by our team' },
 ];
-/** Sources still to come. */
-const AUDIO = ['Sources coming soon.'];
+const AUDIO = ['Music and sound effects by Kenny', 'freesound.org (CC0, free to use)'];
 
 export class Credits extends Scene {
     constructor() { super('Credits'); }
@@ -30,7 +29,8 @@ export class Credits extends Scene {
             label(this, cx, y - 12, a.who, 14);
             label(this, cx, y + 12, a.from, 12);
         });
-        label(this, cx, 488, 'Shop skins are these same models, recolored in code by Claude (AI).', 12);
+        label(this, cx, 480, 'Shop skins are these same models, recolored in code by Claude (AI).', 12);
+        label(this, cx, 502, 'Cloud artwork (cloud.png): drawn by our team.', 12);
 
         heading(535, 'AUDIO');
         AUDIO.forEach((line, i) => label(this, cx, 568 + i * 22, line, 12));

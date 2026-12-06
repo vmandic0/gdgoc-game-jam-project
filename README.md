@@ -241,9 +241,11 @@ The same list is in the game: main menu -> CREDITS.
 The shop skins (Shadow, Frost, Violet, Emerald) are these same models, recolored in code
 (`src/game/assets/skinArt.ts`) by Claude, an AI assistant.
 
+The cloud artwork (`public/assets/cloud.png`) was drawn by our team.
+
 ### Audio
 
-Sources coming soon.
+Music and sound effects by Kenny, from [freesound.org](https://freesound.org) (CC0, free to use).
 
 Mario, Luigi, Peach and Daisy belong to Nintendo. This is a hackathon fan project, not
 affiliated with or endorsed by Nintendo.
