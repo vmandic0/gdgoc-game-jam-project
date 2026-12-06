@@ -99,10 +99,7 @@ export class Room {
                 if (i === this.host && !this.match) this.start(socket);
                 break;
             case 'restart':
-                if (i === this.host && this.match) {
-                    if (this.size < 2) this.send(socket, { t: 'error', message: 'Need at least 2 players.' });
-                    else { this.match = null; this.start(socket); }
-                }
+                this.send(socket, { t: 'error', message: 'Online restart is disabled.' });
                 break;
             case 'swapRequest':
                 if (!this.match) this.requestSwap(me, this.members[msg.target]);
