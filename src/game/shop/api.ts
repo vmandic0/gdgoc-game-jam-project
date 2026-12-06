@@ -27,10 +27,24 @@ export async function shopState() {
     return state;
 }
 
-/** Leaves the game for Payten's payment page; it brings the player back with ?paid=... */
-export async function buy(skin: string, saveCard: boolean) {
-    const { redirect } = await call<{ redirect: string }>('/api/shop/buy', { skin, saveCard });
+/** True when the game runs inside another page (itch.io): Payten can't take over that frame. */
+export const embedded = () => window.self !== window.top;
+
+/** A blank tab for the payment page. Must be opened straight from the click, before any await. */
+export const openPaymentTab = () => (embedded() ? window.open('', '_blank') : null);
+
+/**
+ * Sends the player to Payten's payment page; it brings them back with ?paid=... to the game
+ * server's own copy of the game. Returns true when the payment page is in another tab and
+ * this page stays open (itch.io), false when this page is leaving.
+ */
+export async function buy(skin: string, saveCard: boolean, tab: Window | null = null) {
+    let redirect: string;
+    try { ({ redirect } = await call<{ redirect: string }>('/api/shop/buy', { skin, saveCard })); }
+    catch (e) { tab?.close(); throw e; }
+    if (tab && !tab.closed) { tab.location.href = redirect; return true; }
     window.location.assign(redirect);
+    return false;
 }
 
 export const buyWithSavedCard = (skin: string) => call<{ ok: boolean }>('/api/shop/buy-saved', { skin });

@@ -22,6 +22,7 @@
     "build:server": "esbuild server/index.ts --bundle --platform=node --target=node20 --log-level=warning --outfile=build/server.cjs",
     "server": "npm run build:server && node build/server.cjs",
     "start": "node build/server.cjs",
+    "build:itch": "node scripts/build-itch.mjs",
     "build:all": "npm run build-nolog && npm run build:server",
     "typecheck": "tsc --noEmit -p . && tsc --noEmit -p server",
     "lan": "npm run build:all && npm start"

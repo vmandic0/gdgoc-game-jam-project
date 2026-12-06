@@ -39,8 +39,12 @@ const orderParams = (o: Order) => ({
 export async function startPayment(o: Order, returnUrl: string, saveCard: boolean) {
     const r = await call('SESSIONTOKEN', {
         SESSIONTYPE: 'PAYMENTSESSION', SESSIONEXPIRY: '1h', RETURNURL: returnUrl, LANGUAGE: 'en', ...orderParams(o),
-        // Saving the card makes this the first, customer-initiated transaction (CIT) of the stored card.
-        ...(saveCard && { EXTRA: encodeURI(JSON.stringify({ saveCard: 'YES', SALE: 'YES', RecurringType: 'Subscription', Recurring: 'C' })) }),
+        // Halk bank parameters go on every payment. Saving the card also makes this the first,
+        // customer-initiated transaction (CIT) of the stored card.
+        EXTRA: encodeURI(JSON.stringify({
+            'HALK_SRB.COFINDICATOR': 'C103', 'HALK_SRB.COFSTARTER': 'Y', SALE: 'YES',
+            ...(saveCard && { saveCard: 'YES', RecurringType: 'Subscription', Recurring: 'C' }),
+        })),
     });
     if (!approved(r) || !r.sessionToken) throw new Error(`Payten SESSIONTOKEN: ${why(r)}`);
     return { sessionToken: String(r.sessionToken), page: payten.paymentPage + r.sessionToken };

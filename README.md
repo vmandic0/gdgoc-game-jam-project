@@ -232,6 +232,17 @@ A forgotten PIN can't be reset; delete the user under Authentication to free the
 Firebase on its own (free Spark plan) can't run a game server: Cloud Functions need the paid
 plan and can't hold WebSockets. That's why the server goes on Render.
 
+## itch.io
+
+The itch upload is only the client; the online rooms and the shop run on the Render service.
+1. Deploy to Render first (above) and set `PUBLIC_URL=https://<name>.onrender.com` there.
+2. `npm run build:itch -- wss://<name>.onrender.com` makes `void-dash-itch.zip`
+   (it reads `VITE_FIREBASE_*` from `.env`).
+3. itch.io -> upload the zip as an HTML5 game, "play in browser".
+
+Payten can't open inside itch's frame, so the shop opens the payment in a new tab. Payten
+brings the player back to the Render copy of the game; the itch tab notices the new skin by itself.
+
 ## Credits
 
 The same list is in the game: main menu -> CREDITS.

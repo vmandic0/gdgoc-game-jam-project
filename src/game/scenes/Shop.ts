@@ -5,7 +5,7 @@ import { CURRENCY, ShopState, SKINS } from '../../shared/skins';
 import { characterAnim, characterTexture } from '../assets/characterArt';
 import { sfx } from '../audio';
 import { account, leaderboardEnabled } from '../leaderboard/api';
-import { buy, buyWithSavedCard, forgetCard, shopState } from '../shop/api';
+import { buy, buyWithSavedCard, forgetCard, openPaymentTab, shopState } from '../shop/api';
 import { owned, setWorn, worn } from '../shop/wardrobe';
 import { backdrop, label } from '../ui/backdrop';
 import { confirmDialog } from '../ui/dialog';
@@ -79,7 +79,22 @@ export class Shop extends Scene {
 
         const main = () => {
             if (has()) { setWorn(skin().id, !wearing()); sfx(this, 'color_change'); refresh(); return; }
-            void request('OPENING PAYTEN...', () => buy(skin().id, saveCard));
+            const tab = openPaymentTab();
+            const id = skin().id, before = owned().length;
+            void request('OPENING PAYTEN...', async () => {
+                if (await buy(id, saveCard, tab)) { void waitForPayment(before); return ['PAY IN THE NEW TAB, THEN COME BACK HERE', '#fce060']; }
+            });
+        };
+
+        /** The payment page is in another tab: check now and then whether the skin arrived. */
+        const waitForPayment = async (before: number) => {
+            for (let i = 0; i < 60 && !closed; i++) {
+                await new Promise(r => setTimeout(r, 4000));
+                if (closed) return;
+                if (busy || asking) continue;
+                try { state = await shopState(); } catch { continue; }
+                if (owned().length > before) { sfx(this, 'payment'); say(...RESULTS.ok); refresh(); return; }
+            }
         };
 
         const oneClick = () => ask(`PAY ${price()} WITH ${state!.card!.brand} **** ${state!.card!.last4}?`, () => {
