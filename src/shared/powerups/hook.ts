@@ -53,7 +53,7 @@ export function fireHook({ state, level, player }: ActivationContext): boolean {
     if (!spot) return false;
     const progress = progressAt(level, m, me.progress, you.progress);
     for (const p of [me, you]) {
-        Object.assign(p, { ...spot, vx: 0, vy: 0, onGround: false, slope: 0, wallDir: 0, wallStick: 0, lockTicks: 0, progress });
+        Object.assign(p, { ...spot, vx: 0, vy: 0, onGround: false, slope: 0, wallDir: 0, wallStick: 0, wallId: 0, lockTicks: 0, progress });
     }
     state.events.push({ type: 'hook', player, other, a, b, m });
     return true;

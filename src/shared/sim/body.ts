@@ -32,6 +32,16 @@ export interface Body {
     lockTicks: number;         // after a wall jump, input is forced away from the wall
     lockDir: -1 | 1;
     prevDown: boolean;
+    /**
+     * One use per wall: the wall last grabbed / run up / jumped off (+col+1 right side, -(col+1) left
+     * side, 0 none). Touching it again before landing or touching another wall gives nothing:
+     * no air jumps back, no grab, no wall jump, no wall run. So climbing needs two walls.
+     */
+    usedWall: number;
+    /** the wall touched right now (same encoding), 0 when not on a wall */
+    wallId: number;
+    /** the current wall is a new one: it refills air jumps and can be grabbed, run up and jumped off */
+    wallFresh: boolean;
     /** ticks left in which a DOWN still held from a slide doesn't fast-fall */
     slideAir: number;
 }
@@ -50,7 +60,7 @@ export function newBody(x: number, y: number, airJumps: number): Body {
     return {
         x, y, vx: 0, vy: 0, onGround: true, slope: 0, wallDir: 0, wallStick: 0, facing: 1, airJumps,
         coyote: 0, wallCoyote: 0, lastWallDir: 1, jumpBuffer: 0, jumpHeld: false, prevJump: false,
-        lockTicks: 0, lockDir: 1, prevDown: false, slideAir: 0,
+        lockTicks: 0, lockDir: 1, prevDown: false, slideAir: 0, usedWall: 0, wallId: 0, wallFresh: false,
     };
 }
 
@@ -167,7 +177,7 @@ export function stepBody(level: Level, p: Body, input: Input, stats: MoveStats):
             const uphill = p.onGround ? Math.min(0, -p.slope * p.vx) : 0;
             p.vy = -stats.jumpVelocity + uphill * SLOPE_JUMP_CARRY;
             jump = 'ground';
-        } else if (p.wallCoyote > 0) {
+        } else if (p.wallCoyote > 0 && p.wallFresh) {
             const away = -p.lastWallDir as -1 | 1;
             p.vy = -stats.wallJumpVY;
             p.vx = away * stats.wallJumpVX;
@@ -203,8 +213,9 @@ export function stepBody(level: Level, p: Body, input: Input, stats: MoveStats):
     else if (p.slideAir > 0) p.slideAir--;
     const fastFall = input.down && !p.onGround && !jump && p.wallDir === 0 && p.slideAir === 0;
     if (p.wallDir !== 0) {
-        if (p.vy < 0) p.vy += gravity * WALL_UP_GRAVITY * DT;
-        else if (p.wallStick < stats.wallStickTicks && !input.down) { p.vy = 0; p.wallStick++; }
+        // A used wall: no slowed rise, no grab, just slide down it.
+        if (p.vy < 0) p.vy += gravity * (p.wallFresh ? WALL_UP_GRAVITY : 1) * DT;
+        else if (p.wallFresh && p.wallStick < stats.wallStickTicks && !input.down) { p.vy = 0; p.wallStick++; }
         else p.vy = Math.min(p.vy + WALL_SLIDE_ACCEL * stats.gravityScale * DT, stats.wallSlideMax);
     } else if (fastFall) {
         p.vy = Math.max(p.vy, FAST_FALL_SPEED);
@@ -222,21 +233,25 @@ export function stepBody(level: Level, p: Body, input: Input, stats: MoveStats):
         const y1 = Math.floor((p.y + PLAYER_H - (wasGround ? STEP_UP : 0) - EPS) / TILE);
         const blocks = (tx: number, ty: number, dir: number) =>
             solid(level, tx, ty) && !(wasGround && slopeLeadsOnto(level, tx, ty, dir));
-        let hit = false;
+        let hit = false, hitId = 0;
         if (p.vx > 0) {
             const tx = Math.floor((p.x + PLAYER_W - EPS) / TILE);
-            for (let ty = y0; ty <= y1; ty++) if (blocks(tx, ty, 1)) { p.x = tx * TILE - PLAYER_W; hit = true; break; }
+            for (let ty = y0; ty <= y1; ty++) if (blocks(tx, ty, 1)) { p.x = tx * TILE - PLAYER_W; hit = true; hitId = tx + 1; break; }
         } else if (p.vx < 0) {
             const tx = Math.floor(p.x / TILE);
-            for (let ty = y0; ty <= y1; ty++) if (blocks(tx, ty, -1)) { p.x = (tx + 1) * TILE; hit = true; break; }
+            for (let ty = y0; ty <= y1; ty++) if (blocks(tx, ty, -1)) { p.x = (tx + 1) * TILE; hit = true; hitId = -(tx + 1); break; }
         }
         if (hit) {
             const impact = Math.abs(p.vx), dir = Math.sign(p.vx);
             p.vx = 0;
             // Hit a wall fast while holding toward it: run up it.
-            if (move === dir && impact >= WALL_RUN_MIN_SPEED) {
+            // Not on a wall already used in this climb (from the ground every wall is new).
+            if (move === dir && impact >= WALL_RUN_MIN_SPEED && (wasGround || hitId !== p.usedWall)) {
                 const up = impact * stats.wallRunFactor;
-                if (-p.vy < up) { p.vy = -up; wallRun = true; }
+                if (-p.vy < up) {
+                    p.vy = -up; wallRun = true;
+                    p.usedWall = hitId; p.wallId = hitId; p.wallFresh = true;
+                }
             }
         }
     }
@@ -303,7 +318,15 @@ export function stepBody(level: Level, p: Body, input: Input, stats: MoveStats):
     const wall = !p.onGround && (touchL || touchR) && !pushingAway ? (touchR ? 1 : -1) : 0;
     if (wall !== p.wallDir) p.wallStick = 0;
     p.wallDir = wall;
-    if (p.onGround || p.wallDir !== 0) p.airJumps = stats.airJumps;
+    // One use per wall (see Body.usedWall): a new wall is fresh; coming back to the used one is not.
+    const id = wall > 0 ? rx + 1 : wall < 0 ? -(lx + 1) : 0;
+    if (p.onGround) p.usedWall = 0;
+    if (id !== 0 && id !== p.wallId) {
+        p.wallFresh = id !== p.usedWall;
+        p.usedWall = id;
+    }
+    p.wallId = id;
+    if (p.onGround || (p.wallDir !== 0 && p.wallFresh)) p.airJumps = stats.airJumps;
 
     // --- Spikes ---
     let onSpikes = false;

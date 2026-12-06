@@ -18,6 +18,9 @@ open-air stretches. Get a whole screen ahead of a rival and they're out.
 - **Walls:** jump into a wall while still rising and you keep going up for a bit. Hit a wall fast
   while holding toward it and you run up it (the faster, the higher). Once you stop rising you
   hang on for 0.2 s, then slide down, slowly at first and faster after. Jump to kick off.
+  Each wall works once: touch it again before landing or touching another wall and it gives
+  nothing back (no air jump refill, no grab, no wall jump, no wall run): you slide down. To
+  climb high, kick back and forth between two walls.
 
 All of it is tuned in `src/shared/constants.ts` (the "Slopes", sliding and "Walls" blocks).
 

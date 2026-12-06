@@ -78,7 +78,7 @@ function solve(level: Level, budget = 400_000): { ok: boolean; best: Node; secs:
             if (b.y + PLAYER_H / 2 < node.y - 8 * TILE) continue;
             const c: Node = { b, tick };
             if (inFinish(level, b)) return { ok: true, best: c, secs: tick / 60 };
-            const key = `${Math.round(b.x / 3)},${Math.round(b.y / 3)},${Math.round(b.vx / 40)},${Math.round(b.vy / 40)},${b.airJumps},${+b.prevJump},${+b.jumpHeld},${b.wallDir},${b.lockTicks > 0},${b.slope},${b.wallStick > 0 && b.wallStick < 12}`;
+            const key = `${Math.round(b.x / 3)},${Math.round(b.y / 3)},${Math.round(b.vx / 40)},${Math.round(b.vy / 40)},${b.airJumps},${+b.prevJump},${+b.jumpHeld},${b.wallDir},${b.lockTicks > 0},${b.slope},${b.wallStick > 0 && b.wallStick < 12},${b.usedWall},${+b.wallFresh}`;
             if (seen.has(key)) continue;
             seen.add(key);
             if (b.progress > best.b.progress) best = c;
@@ -90,7 +90,7 @@ function solve(level: Level, budget = 400_000): { ok: boolean; best: Node; secs:
     return { ok: false, best, secs: best.tick / 60 };
 }
 
-const solveHard = (level: Level) => { const r = solve(level); return r.ok ? r : solve(level, 3_000_000); };
+const solveHard = (level: Level) => { const r = solve(level); return r.ok ? r : solve(level, 8_000_000); };
 
 /** ASCII map: # solid, ^ spike, o racing line, P = furthest point reached */
 function dump(level: Level, b: Body) {
