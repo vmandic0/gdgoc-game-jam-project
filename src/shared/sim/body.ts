@@ -1,7 +1,7 @@
 import {
     AIR_ACCEL, AIR_FRICTION, COYOTE_TICKS, DT, FAST_FALL_SPEED, GRAVITY, GROUND_ACCEL, GROUND_FRICTION, JUMP_BUFFER_TICKS,
     JUMP_CUT, MAX_FALL_SPEED, MAX_SPEED, OVERSPEED_DECAY, PLAYER_H, PLAYER_W, SLOPE_FRICTION, SLOPE_GRAVITY,
-    SLOPE_JUMP_CARRY, SLOPE_LAND_CARRY, STEP_UP, TILE, WALL_COYOTE_TICKS, WALL_JUMP_LOCK_TICKS,
+    SLIDE_AIR_GRACE_TICKS, SLIDE_FLAT_DECAY, SLIDE_GRAVITY, SLIDE_LAND_CARRY, SLOPE_JUMP_CARRY, SLOPE_LAND_CARRY, STEP_UP, TILE, WALL_COYOTE_TICKS, WALL_JUMP_LOCK_TICKS,
     WALL_RUN_MIN_SPEED, WALL_SLIDE_ACCEL, WALL_UP_GRAVITY,
 } from '../constants';
 import { Level, tileAt } from '../level/level';
@@ -31,6 +31,9 @@ export interface Body {
     prevJump: boolean;
     lockTicks: number;         // after a wall jump, input is forced away from the wall
     lockDir: -1 | 1;
+    prevDown: boolean;
+    /** ticks left in which a DOWN still held from a slide doesn't fast-fall */
+    slideAir: number;
 }
 
 export interface StepResult {
@@ -47,7 +50,7 @@ export function newBody(x: number, y: number, airJumps: number): Body {
     return {
         x, y, vx: 0, vy: 0, onGround: true, slope: 0, wallDir: 0, wallStick: 0, facing: 1, airJumps,
         coyote: 0, wallCoyote: 0, lastWallDir: 1, jumpBuffer: 0, jumpHeld: false, prevJump: false,
-        lockTicks: 0, lockDir: 1,
+        lockTicks: 0, lockDir: 1, prevDown: false, slideAir: 0,
     };
 }
 
@@ -108,7 +111,8 @@ function findGround(level: Level, x: number, fromSolid: number, fromSlope: numbe
  * Momentum: speed above your normal top speed (from running downhill, dashes...) only bleeds
  * off slowly while you keep holding that direction. Slopes pull you down them; jumping off an
  * uphill slope adds height; running into a wall fast turns the speed into running up it.
- * Fast-falling (down in the air) onto a slope turns the drop into downhill speed.
+ * Sliding (hold down): downhill slopes pull much harder and no speed is lost; fast-falling onto a
+ * slope turns most of the drop into downhill speed; on flat ground a slide keeps speed longer.
  */
 export function stepBody(level: Level, p: Body, input: Input, stats: MoveStats): StepResult {
     let jump: JumpKind | null = null;
@@ -122,7 +126,19 @@ export function stepBody(level: Level, p: Body, input: Input, stats: MoveStats):
 
     const onSlope = p.onGround && p.slope !== 0;
     const maxV = stats.runSpeed;
-    if (move) {
+    // Sliding (hold DOWN on the ground): downhill, or on the flat while faster than running.
+    // Going downhill means moving (or standing) the way the slope falls: -p.slope.
+    const downhill = onSlope && p.vx * -p.slope >= 0;
+    const slideSlope = input.down && downhill;
+    const slideFlat = input.down && p.onGround && !onSlope && Math.abs(p.vx) > maxV;
+    if (slideSlope) {
+        // Keep every bit of speed; steering only adds speed below run speed.
+        if (move && Math.sign(p.vx) !== -move && Math.abs(p.vx) < maxV) {
+            p.vx = approach(p.vx, move * maxV, GROUND_ACCEL * DT);
+        }
+    } else if (slideFlat) {
+        p.vx = approach(p.vx, Math.sign(p.vx) * maxV, SLIDE_FLAT_DECAY * DT);
+    } else if (move) {
         const overspeed = Math.sign(p.vx) === move && Math.abs(p.vx) > maxV;
         p.vx = overspeed
             ? approach(p.vx, move * maxV, OVERSPEED_DECAY * DT)
@@ -131,7 +147,7 @@ export function stepBody(level: Level, p: Body, input: Input, stats: MoveStats):
         const friction = onSlope ? SLOPE_FRICTION : p.onGround ? GROUND_FRICTION : AIR_FRICTION;
         p.vx = approach(p.vx, 0, friction * DT);
     }
-    if (onSlope) p.vx -= p.slope * SLOPE_GRAVITY * stats.gravityScale * DT;
+    if (onSlope) p.vx -= p.slope * (slideSlope ? SLIDE_GRAVITY : SLOPE_GRAVITY) * stats.gravityScale * DT;
     p.vx = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, p.vx));
 
     // --- Jumps: ground (with coyote time), wall, then air jumps ---
@@ -178,7 +194,14 @@ export function stepBody(level: Level, p: Body, input: Input, stats: MoveStats):
 
     // --- Gravity; on a wall: keep rising on momentum, grab, then slide ever faster ---
     // Holding down in the air drops you straight to the ground (on a wall: skip the grab).
-    const fastFall = input.down && !p.onGround && !jump && p.wallDir === 0;
+    // Sliding off a ramp or an edge with DOWN held doesn't drop you right away: that DOWN is still
+    // the slide. A fresh DOWN press (or holding it past the grace time) fast-falls as usual.
+    const downPressed = input.down && !p.prevDown;
+    p.prevDown = input.down;
+    if (p.onGround && input.down) p.slideAir = SLIDE_AIR_GRACE_TICKS;
+    else if (!input.down || downPressed) p.slideAir = 0;
+    else if (p.slideAir > 0) p.slideAir--;
+    const fastFall = input.down && !p.onGround && !jump && p.wallDir === 0 && p.slideAir === 0;
     if (p.wallDir !== 0) {
         if (p.vy < 0) p.vy += gravity * WALL_UP_GRAVITY * DT;
         else if (p.wallStick < stats.wallStickTicks && !input.down) { p.vy = 0; p.wallStick++; }
@@ -241,7 +264,11 @@ export function stepBody(level: Level, p: Body, input: Input, stats: MoveStats):
             footBefore - Math.max(Math.abs(dx) + 1, wasGround ? STEP_UP : 0),
             Math.max(foot, footBefore + glue));
         if (g) {
-            if (!wasGround && g.rise !== 0) p.vx -= g.rise * p.vy * SLOPE_LAND_CARRY; // fall speed -> downhill speed
+            // Fall speed -> downhill speed: a little on a normal landing, most of it when landing holding DOWN.
+            if (!wasGround && g.rise !== 0) {
+                p.vx -= g.rise * p.vy * (input.down ? SLIDE_LAND_CARRY : SLOPE_LAND_CARRY);
+                p.vx = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, p.vx));
+            }
             p.y = g.y - PLAYER_H;
             p.vy = 0;
             p.onGround = true;

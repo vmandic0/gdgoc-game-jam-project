@@ -1,7 +1,7 @@
 import { Scene } from 'phaser';
 import { FONT } from '../assets/generated';
 import { buildAssets, preloadAssets } from '../assets/loader';
-import { preloadAudio, startMusic } from '../audio';
+import { applyMasterVolume, preloadAudio, startMusic } from '../audio';
 import { takePaymentResult } from '../shop/api';
 
 export class Preloader extends Scene {
@@ -14,6 +14,7 @@ export class Preloader extends Scene {
 
     create() {
         buildAssets(this);
+        applyMasterVolume(this);
         startMusic(this);
 
         // The browser only allows sound after a click or key press,

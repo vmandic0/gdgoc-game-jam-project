@@ -22,11 +22,6 @@ export const LEVELS: LevelEntry[] = [
         description: 'A new course every race: random sections mixed with hand-made pieces.',
         build: seed => generateRandomLevel(seed),
     },
-    {
-        id: 'random-short', name: 'Random (Sprint)', random: true,
-        description: 'A shorter random course for quick races.',
-        build: seed => ({ ...generateRandomLevel(seed, { length: 260 }), id: 'random-short', name: 'Random (Sprint)' }),
-    },
     ...DESIGNED_LEVELS.map(def => ({
         id: def.id, name: def.name, random: false,
         description: def.description ?? '',

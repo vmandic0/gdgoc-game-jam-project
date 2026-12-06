@@ -270,7 +270,12 @@ export class Game extends Scene {
         this.closeMenu();
         const s = this.session.state;
         const winner = s.winner ?? -1;
-        if (s.players.length === 1) this.hud?.showBanner(winner === 0 ? 'FINISH!' : 'OUT!');
+        if (s.players.length === 1) {
+            // Beat the saved best (Results saves the new one)? Say so, blinking.
+            const prev = bestTime(this.session.levelId, this.session.seed);
+            const record = winner === 0 && prev !== null && s.raceTicks < prev;
+            this.hud?.showBanner(winner !== 0 ? 'OUT!' : record ? 'FINISH!\nNEW BEST!' : 'FINISH!', '#fcfcfc', record);
+        }
         else if (winner >= 0) this.hud?.showBanner(`${s.players[winner].name.toUpperCase()}\nWINS!`, hex(characterById(s.players[winner].character).color));
         else this.hud?.showBanner('NOBODY WINS!');
 

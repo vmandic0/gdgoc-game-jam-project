@@ -6,6 +6,7 @@ import { formatTime, MatchState } from '../../shared/sim';
 import { FONT } from '../assets/generated';
 import { characterTexture } from '../assets/characterArt';
 import { powerUpTexture } from '../assets/powerupArt';
+import { blink } from '../ui/blink';
 
 /** HUD sizes are written for the menu size and scaled up to the race view. */
 const S = VIEW_W / MENU_W;
@@ -102,9 +103,10 @@ export class Hud {
         this.scene.tweens.add({ targets: this.toastText, alpha: 0, delay: 1200, duration: 400 });
     }
 
-    showBanner(message: string, color = '#fcfcfc') {
+    showBanner(message: string, color = '#fcfcfc', blinking = false) {
         this.countdown.setText('');
         this.banner.setText(message).setColor(color);
+        if (blinking) blink(this.scene, this.banner);
     }
 }
 

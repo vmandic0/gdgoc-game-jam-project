@@ -1,14 +1,16 @@
 import { Scene } from 'phaser';
 import { CHARACTERS, characterById } from '../../shared/characters';
 import { MENU_W } from '../../shared/constants';
+import { changeMasterVolume, sfx } from '../audio';
 import { toggleFullscreen } from '../fullscreen';
 import { account, claimName, forgetAccount, leaderboardEnabled, PIN_LENGTH } from '../leaderboard/api';
 import { getProfile, setProfile } from '../storage/profile';
+import { getVolume, VOLUME_STEPS } from '../storage/settings';
 import { backdrop, label } from '../ui/backdrop';
 import { MenuItem, MenuList } from '../ui/MenuList';
 
 /**
- * Options screen: name, character, fullscreen. Add settings here as needed. With the online
+ * Options screen: name, character, sound volume, fullscreen. Add settings here as needed. With the online
  * leaderboard on, a name has to be saved with a PIN, so nobody can take someone else's.
  */
 export class Options extends Scene {
@@ -73,6 +75,20 @@ export class Options extends Scene {
                     const i = CHARACTERS.findIndex(c => c.id === getProfile().character);
                     setProfile({ character: CHARACTERS[(i + d + CHARACTERS.length) % CHARACTERS.length].id });
                 },
+            },
+            {
+                kind: 'choice', label: 'SOUND',
+                value: () => {
+                    const v = getVolume();
+                    return v === 0 ? 'OFF' : `${'|'.repeat(v)}${'.'.repeat(VOLUME_STEPS - v)} ${v}`;
+                },
+                change: d => {
+                    // RIGHT / ENTER at 10 wraps to 0, so ENTER alone can cycle it too.
+                    const v = getVolume();
+                    changeMasterVolume(this, d > 0 && v === VOLUME_STEPS ? -VOLUME_STEPS : d);
+                    sfx(this, 'select');
+                },
+                hint: () => 'LEFT / RIGHT: 0 (OFF) TO 10',
             },
             { kind: 'button', label: 'TOGGLE FULLSCREEN', action: () => toggleFullscreen() },
             { kind: 'button', label: 'BACK', action: back },

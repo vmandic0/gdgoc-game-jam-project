@@ -42,10 +42,18 @@ export const COYOTE_TICKS = 6;
 export const JUMP_BUFFER_TICKS = 7;
 
 // --- Slopes (45 degrees) ---
-export const SLOPE_GRAVITY = GRAVITY * 0.5;  // horizontal pull down a slope
+export const SLOPE_GRAVITY = GRAVITY * 0.3;  // horizontal pull down a slope (just running / standing on it)
 export const SLOPE_FRICTION = 260;         // low: let go on a slope and you slide down it
 export const SLOPE_JUMP_CARRY = 0.5;       // share of uphill speed added to a jump off a slope
-export const SLOPE_LAND_CARRY = 0.6;       // share of fall speed turned into downhill speed on landing
+export const SLOPE_LAND_CARRY = 0.25;      // share of fall speed turned into downhill speed on a normal landing
+// Sliding: hold DOWN. On a downhill slope you're pulled much harder and keep all your speed;
+// land on a slope holding DOWN (fast-fall) and most of the fall turns into speed;
+// on flat ground a slide above run speed only bleeds off slowly.
+export const SLIDE_GRAVITY = GRAVITY * 0.8;  // pull down a slope while sliding
+export const SLIDE_LAND_CARRY = 0.75;      // share of fall speed turned into downhill speed when landing holding DOWN
+export const SLIDE_FLAT_DECAY = 140;       // per second, sliding on flat ground above run speed (running: OVERSPEED_DECAY)
+/** Leaving the ground mid-slide (off a ramp or an edge): DOWN still held doesn't fast-fall for this long. Press DOWN again to drop anyway. */
+export const SLIDE_AIR_GRACE_TICKS = TICK_RATE;
 export const STEP_UP = 12;                 // px a grounded runner may step up (slope -> flat ground)
 
 // --- Walls ---

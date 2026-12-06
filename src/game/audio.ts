@@ -1,4 +1,5 @@
 import { Scene } from 'phaser';
+import { getVolume, setVolume, VOLUME_STEPS } from './storage/settings';
 
 /** key -> file in public/assets/audio */
 const FILES: Record<string, string> = {
@@ -52,6 +53,17 @@ export function preloadAudio(scene: Scene) {
     scene.load.setPath('');
     for (const [key, file] of Object.entries(FILES)) scene.load.audio(key, `assets/audio/${file}`);
     scene.load.setPath(prev);
+}
+
+/** Applies the saved master volume (Options -> SOUND) to every sound in the game. */
+export function applyMasterVolume(scene: Scene) {
+    scene.sound.volume = getVolume() / VOLUME_STEPS;
+}
+
+/** Changes the master volume by `step` (clamped to 0..10), saves it and applies it right away. */
+export function changeMasterVolume(scene: Scene, step: number) {
+    setVolume(getVolume() + step);
+    applyMasterVolume(scene);
 }
 
 /** Starts the music loop once; it keeps playing across scenes. */

@@ -11,11 +11,15 @@ open-air stretches. Get a whole screen ahead of a rival and they're out.
 - **Slopes (45 degrees):** they pull you down them. Let go on a slope and you slide. Jumping
   while running uphill adds height; landing on a downhill slope turns your fall into speed.
   Run off the top of a ramp and you get launched.
+- **Sliding (hold DOWN / S):** just running down a slope only speeds you up a little. Hold DOWN
+  on a downhill slope to slide: it pulls you much harder and you keep all your speed. Fast-fall
+  (DOWN in the air) onto a downhill slope and most of the fall becomes speed (a normal landing
+  gives only a little). On flat ground, holding DOWN while faster than running keeps a slide going longer.
 - **Walls:** jump into a wall while still rising and you keep going up for a bit. Hit a wall fast
   while holding toward it and you run up it (the faster, the higher). Once you stop rising you
   hang on for 0.2 s, then slide down, slowly at first and faster after. Jump to kick off.
 
-All of it is tuned in `src/shared/constants.ts` (the "Slopes" and "Walls" blocks).
+All of it is tuned in `src/shared/constants.ts` (the "Slopes", sliding and "Walls" blocks).
 
 Phaser 4 + TypeScript + Vite in the browser, and a small Node WebSocket server for online play.
 
@@ -34,7 +38,7 @@ After someone finishes, the zone moves to the next runner and the others race on
 and 4th (at most 60 s). **P** opens the pause menu (offline it freezes the race). In an online
 lobby, click the icon above another runner to ask to swap characters.
 
-Name and character are set in Options. Controls are taught in the Training Grounds course:
+Name, character and sound volume (0-10) are set in Options. Controls are taught in the Training Grounds course:
 single player / online use arrows or WASD (jump: Up / W, drop / fast-fall: Down / S,
 item: E). Local multiplayer layouts are in `src/game/input/keymaps.ts`. P = pause, F = fullscreen (ESC leaves it).
 
@@ -119,7 +123,8 @@ Everything is in `src/shared/level/`. You never touch the game code to add level
   spikes out of the two pieces after spikes (low walls or flat ground there instead), and opens pieces to the sky in stretches
   (`OPEN_CHANCE`): above an open piece there is nothing but sky.
   Every hole has spikes on the bottom.
-- **Course list**: `catalog.ts` lists what the menus offer (random, random sprint, designed levels).
+- **Course list**: `catalog.ts` lists what the menus offer (random, then the designed levels:
+  LEVEL 1, LEVEL 2, Training Grounds). LEVEL 1 and 2 are outdoor flow courses (`openSky: true`).
 
 Run `npm run playtest` after editing: it validates prefabs and checks that every designed level
 and 50 random courses can be finished with the real physics.
