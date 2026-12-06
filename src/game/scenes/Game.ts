@@ -185,7 +185,7 @@ export class Game extends Scene {
 
         s.players.forEach((p, i) => this.runners[i].update(p, pos[i].x, pos[i].y, s.tick));
         this.rig.update(s, pos, cam, delta);
-        this.world.update(s.tick, s.boxCooldown, s.bananas);
+        this.world.update(s.tick, s.boxCooldown, s.bananas, s.projectiles);
         this.updateTags(pos, delta);
         this.hud?.update(s, this.session.mode === 'online' ? this.rig.watching(s, this.session.local[0].player) : null);
 
@@ -245,11 +245,21 @@ export class Game extends Scene {
             case 'use': {
                 const def = powerUp(e.item);
                 if (def) this.hud?.toast(`${name(e.player)}: ${def.name.toUpperCase()}!`, color(e.player));
-                if (e.item === 'hook') sfx(this, 'whip');
+                if (e.item === 'hook' || e.item === 'seeker') sfx(this, 'whip');
+                if (e.item === 'boulder') sfx(this, 'pre_jump');
                 break;
             }
             case 'slip':
                 sfx(this, 'banana');
+                break;
+            case 'hit':
+                this.hud?.toast(e.by === e.player ? `${name(e.player)} HIT THEMSELF!` : `${name(e.by)} HIT ${name(e.player)}!`, color(e.by));
+                sfx(this, 'box_hit');
+                if (mine(e.player)) sfx(this, 'death');
+                break;
+            case 'blocked':
+                this.hud?.toast(`${name(e.player)}'S SHIELD BLOCKED IT!`, color(e.player));
+                sfx(this, 'box_hit');
                 break;
             case 'finish':
                 if (s.players.length > 1) this.hud?.toast(`${name(e.player)} FINISHED!`, color(e.player));

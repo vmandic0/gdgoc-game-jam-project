@@ -1,9 +1,8 @@
 import { INTERP_DELAY_MS, STEP_MS } from '../../shared/constants';
 import { buildLevel, Level, withStartPlatforms } from '../../shared/level';
 import type { MatchSnapshot } from '../../shared/net';
-import { statsFor } from '../../shared/powerups';
 import {
-    Body, createMatch, encodeInput, GameEvent, Input, MatchState, PlayerInfo, rulesFor, stepBody, updateProgress,
+    Body, createMatch, encodeInput, GameEvent, Input, MatchState, PlayerInfo, rulesFor, stepRunner, updateProgress,
 } from '../../shared/sim';
 import { InputSource, KeyboardInput } from '../input/keyboard';
 import { SOLO_KEYMAP } from '../input/keymaps';
@@ -70,9 +69,8 @@ export class OnlineSession implements MatchSession {
         this.pending = this.pending.filter(([s]) => s > ack);
         this.me = pickBody(server);
         if (snap.phase === 'running' && server.alive && !server.finished) {
-            const stats = statsFor(server.effects);
             for (const [, input] of this.pending) {
-                stepBody(this.level, this.me, input, stats);
+                stepRunner(this.level, this.me, input, server.effects);
                 updateProgress(this.level, this.me);
             }
         }
@@ -112,7 +110,7 @@ export class OnlineSession implements MatchSession {
         const server = this.state.players[this.you];
         if (this.state.phase === 'countdown') { this.me.prevJump = input.jump; return; }
         if (this.state.phase !== 'running' || !server.alive || server.finished) return;
-        const r = stepBody(this.level, this.me, input, statsFor(server.effects));
+        const r = stepRunner(this.level, this.me, input, server.effects);
         updateProgress(this.level, this.me);
         if (r.jump) this.localEvents.push({ type: 'jump', player: this.you, kind: r.jump });
         if (r.landed) this.localEvents.push({ type: 'land', player: this.you });

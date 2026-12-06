@@ -146,12 +146,19 @@ often power-up blocks give it; `multiplayerOnly` keeps it out of time trials. It
 | Speed Up | run 40% faster, 5 s |
 | Jump Boost | jump higher, 6 s |
 | Triple Jump | one extra air jump, 8 s |
-| Spike Shield | spikes can't hurt you, 5 s (also blocks Shockwave) |
+| Spike Shield | spikes can't hurt you, 5 s (also blocks Shockwave, Boulder, Seeker and Zap) |
 | Rocket Dash | instant burst to top speed; hold the direction to keep the momentum |
 | Feather | low gravity, 6 s |
 | Shockwave | everyone ahead of you is slowed for 2.5 s (versus only) |
 | Banana | thrown the way you hold (or face); others slip and slow down (versus only) |
-| Hook | latches onto the nearest runner in sight; you both end up half way between (versus only) |
+| Hook | latches onto the runner right in front of you, if you can see them; you both end up half way between (versus only) |
+| Boulder | thrown the way you hold (or face); rolls along the ground, bounces off 2 walls, stuns whoever it hits (versus only) |
+| Seeker | chases the runner right ahead of you along the track and stuns them (versus only) |
+| Zap | stuns whoever is in first place (if that's you, second place) (versus only) |
+
+Stunned: you can't move or jump for 1.2 s and skid to a stop. In multiplayer, item blocks give
+attack items about 70% of the time (`versusWeight`); movement boosts come up less.
+Thrown items are in `src/shared/sim/projectiles.ts`.
 
 Power-ups come from `?` blocks: hit one from below with your head (it refills after 4 s).
 Random courses get platforms of 2-5 blocks, 1/5 to 3/5 of them power-up blocks, plus 2x2 pipes
