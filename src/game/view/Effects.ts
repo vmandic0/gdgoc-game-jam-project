@@ -42,11 +42,48 @@ export class Effects {
                 break;
             }
             case 'hook': this.rope(e.a, e.b); break;
+            case 'hit': {
+                const at = pos[e.player], cx = at.x + PLAYER_W / 2, cy = at.y + PLAYER_H / 2;
+                if (e.item === 'zap') this.bolt(cx, cy);
+                this.stars(cx, at.y);
+                this.puff(cx, cy, 10, 70, 60);
+                this.rig.cameraOf(e.player)?.shake(220, 0.01);
+                break;
+            }
+            case 'blocked': {
+                const at = pos[e.player];
+                this.puff(at.x + PLAYER_W / 2, at.y + PLAYER_H / 2, 8, 70, 70);
+                break;
+            }
             case 'respawn': {
                 const at = pos[e.player];
                 this.puff(at.x + PLAYER_W / 2, at.y + PLAYER_H / 2, 10, 60, 60);
                 break;
             }
+        }
+    }
+
+    /** A jagged lightning bolt from high above down onto (x, y). */
+    private bolt(x: number, y: number) {
+        const g = this.scene.add.graphics().setDepth(200);
+        const pts: [number, number][] = [];
+        for (let k = 0, yy = y - 700; yy < y; k++, yy += 70) pts.push([x + (k % 2 ? 22 : -22) * Math.random(), yy]);
+        pts.push([x, y]);
+        for (const [w, c] of [[12, 0x2040c0], [5, 0xfcfcfc]] as const) {
+            g.lineStyle(w, c);
+            for (let k = 1; k < pts.length; k++) g.lineBetween(pts[k - 1][0], pts[k - 1][1], pts[k][0], pts[k][1]);
+        }
+        this.scene.tweens.add({ targets: g, alpha: 0, duration: 350, onComplete: () => g.destroy() });
+    }
+
+    /** Little stars flying off a stunned runner's head. */
+    private stars(x: number, y: number) {
+        for (let k = 0; k < 6; k++) {
+            const s = this.scene.add.image(x, y, 'spark').setTint(k % 2 ? 0xfce060 : 0xfcfcfc).setScale(1.5).setDepth(200);
+            const a = (k / 6) * Math.PI * 2;
+            this.scene.tweens.add({
+                targets: s, x: x + Math.cos(a) * 40, y: y - 20 + Math.sin(a) * 20, alpha: 0, duration: 600, onComplete: () => s.destroy(),
+            });
         }
     }
 

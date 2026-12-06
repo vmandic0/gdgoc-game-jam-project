@@ -9,10 +9,12 @@ import { isSolidTile, slopeRise, TILE_SPIKE } from '../level/tiles';
 import { powerUp, rollPowerUp } from '../powerups/catalog';
 import { ActiveEffect, statsFor } from '../powerups/stats';
 import { hash32 } from '../rng';
-import { Body, newBody, stepBody } from './body';
+import { Body, newBody } from './body';
 import type { DeathReason, GameEvent } from './events';
 import type { Input } from './input';
 import { centre, updateProgress } from './progress';
+import { Projectile, updateProjectiles } from './projectiles';
+import { stepRunner } from './runner';
 import type { Rules } from './rules';
 
 export interface PlayerInfo { name: string; character: string; /** bought look, see shared/skins */ skin?: string; }
@@ -55,6 +57,8 @@ export interface MatchState {
     /** per power-up block: ticks until it's ready again (0 = ready) */
     boxCooldown: number[];
     bananas: Banana[];
+    /** thrown attack items in flight (versus) */
+    projectiles: Projectile[];
     /** ticks during which the zone eliminates nobody (while it moves on from a finisher) */
     zoneGrace: number;
     winner: number | null;       // player index, -1 for no winner, null while running
@@ -77,7 +81,7 @@ export function createMatch(level: Level, players: PlayerInfo[], rules: Rules, s
     return {
         seed, tick: 0, phase: 'countdown', countdown: COUNTDOWN_TICKS, raceTicks: 0,
         camX: clampToBorder(level, ps[0], c.x), camY: cameraY(ps[0], CAMERA_ROWS_BELOW), leader: 0, players: ps, boxCooldown: level.boxes.map(() => 0),
-        bananas: [], zoneGrace: 0,
+        bananas: [], projectiles: [], zoneGrace: 0,
         winner: null, endReason: '', rules, events: [],
     };
 }
@@ -109,7 +113,7 @@ export function stepMatch(s: MatchState, level: Level, inputs: readonly Input[])
     const deaths: { i: number; reason: DeathReason }[] = [];
     s.players.forEach((p, i) => {
         if (!p.alive || p.finished) return;
-        const r = stepBody(level, p, inputs[i], statsFor(p.effects));
+        const r = stepRunner(level, p, inputs[i], p.effects);
         if (r.jump) s.events.push({ type: 'jump', player: i, kind: r.jump });
         if (r.landed) s.events.push({ type: 'land', player: i });
         updateProgress(level, p);
@@ -118,6 +122,7 @@ export function stepMatch(s: MatchState, level: Level, inputs: readonly Input[])
         if (r.hitBlock) hitBlock(s, level, i, r.hitBlock);
     });
     updateBananas(s, level);
+    updateProjectiles(s, level);
 
     // 3. The elimination zone follows whoever is still racing and furthest along the racing line
     if (s.zoneGrace > 0) s.zoneGrace--;

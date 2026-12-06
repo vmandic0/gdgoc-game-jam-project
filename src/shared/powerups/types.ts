@@ -41,6 +41,8 @@ export interface PowerUpDef {
     description: string;
     /** relative chance of coming out of an item box (0 = never, e.g. effects other items apply) */
     weight: number;
+    /** chance in multiplayer, if different (attack items come up more, movement boosts less) */
+    versusWeight?: number;
     /** only useful against other runners: never rolled in time trial */
     multiplayerOnly?: boolean;
     /** how long the effect lasts once used; omit for instant power-ups */

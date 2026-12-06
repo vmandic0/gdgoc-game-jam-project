@@ -48,7 +48,9 @@ export class RunnerView {
         // Blink while invulnerable after a respawn, glow while a power-up is active.
         const blink = p.invuln > 0 && Math.floor(tick / 4) % 2 === 0;
         this.sprite.setAlpha(blink ? 0.3 : 1);
-        if (p.effects.some(e => e.id === 'slowed' || e.id === 'slip')) this.sprite.setTint(0x6080ff);
+        const stunned = p.effects.some(e => e.id === 'stunned');
+        if (stunned) this.sprite.setTint(Math.floor(tick / 3) % 2 ? 0xffffff : 0xffd040).setAngle(Math.sin(tick * 0.5) * 12);
+        else if (p.effects.some(e => e.id === 'slowed' || e.id === 'slip')) this.sprite.setTint(0x6080ff);
         else if (p.effects.length) this.sprite.setTint(Math.floor(tick / 5) % 2 ? 0xffffff : 0xfff0a0);
         else this.sprite.clearTint();
 

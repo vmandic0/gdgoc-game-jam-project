@@ -2,7 +2,7 @@ import { GameObjects, Scene, Tilemaps } from 'phaser';
 import { BANANA_SIZE, MENU_W, TILE, VIEW_H, VIEW_W } from '../../shared/constants';
 import { isSolidTile, Level, slopeRise, tileAt, TILE_AIR, TILE_BRICK, TILE_ITEM, TILE_PIPE, TILE_SOLID, TILE_SPIKE } from '../../shared/level';
 import { hash32 } from '../../shared/rng';
-import type { Banana } from '../../shared/sim';
+import { projectilePos, type Banana, type Projectile } from '../../shared/sim';
 import {
     BUSHES, FONT, FRAME_BRICK, FRAME_DEEP, FRAME_DEEP_ALT, FRAME_DEEP_TOP, FRAME_DIRT_ALT, FRAME_GRASS, FRAME_ITEM, FRAME_ITEM_USED, FRAME_PIPE,
     FRAME_PLATFORM, FRAME_SLOPE_L, FRAME_SLOPE_R, FRAME_SPIKE, GRASS_VARIANT_COUNT, MASK_DOWN, MASK_LEFT, MASK_RIGHT, MASK_UP, SKY, TUFTS,
@@ -27,6 +27,7 @@ export class WorldView {
     private layer: Tilemaps.TilemapLayer;
     private used: boolean[];
     private bananas: GameObjects.Image[] = [];
+    private shots: GameObjects.Image[] = [];
     /** per column: first row from the top that isn't open air (rows above it see the sky) */
     private skyTop: Int32Array;
 
@@ -154,8 +155,8 @@ export class WorldView {
         }
     }
 
-    /** Parallax, block states and bananas. Call every frame. */
-    update(tick: number, boxCooldown: readonly number[], bananas: readonly Banana[]) {
+    /** Parallax, block states, bananas and thrown attack items. Call every frame. */
+    update(tick: number, boxCooldown: readonly number[], bananas: readonly Banana[], projectiles: readonly Projectile[] = []) {
         this.backdrops.forEach(({ clouds, hills }, i) => {
             const cam = this.cameras[i];
             hills.tilePositionX = cam.scrollX * 0.3;
@@ -173,6 +174,17 @@ export class WorldView {
             const b = bananas[i];
             img.setVisible(!!b);
             if (b) img.setPosition(b.x + BANANA_SIZE / 2, b.y + BANANA_SIZE / 2).setAngle(b.resting ? 0 : tick * 20);
+        });
+        while (this.shots.length < projectiles.length) this.shots.push(this.scene.add.image(0, 0, 'boulder').setDepth(50));
+        this.shots.forEach((img, i) => {
+            const pr = projectiles[i];
+            img.setVisible(!!pr);
+            if (!pr) return;
+            const at = projectilePos(pr);
+            img.setTexture(pr.kind).setPosition(at.x, at.y);
+            // Boulders spin the way they roll; seekers pulse.
+            if (pr.kind === 'boulder') img.setAngle(tick * 18 * pr.dir).setScale(1);
+            else img.setAngle(0).setScale(1 + 0.15 * Math.sin(tick * 0.6));
         });
     }
 }

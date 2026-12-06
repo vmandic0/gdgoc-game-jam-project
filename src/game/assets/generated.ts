@@ -306,6 +306,26 @@ export function generateWorldTextures(scene: Scene) {
         '.k......k.',
     ], { k: 0x5c3c00, y: 0xf8e020 }, 2);
 
+    // ---- Boulder (24x24): a round brown rock with a few facets (it spins as it rolls)
+    g = scene.add.graphics();
+    g.fillStyle(0x1c0a02).fillCircle(12, 12, 12);
+    g.fillStyle(0x8a5a30).fillCircle(12, 12, 10);
+    g.fillStyle(0xb07a48).fillCircle(9, 9, 6);
+    g.fillStyle(0xd8a878).fillRect(6, 6, 4, 2);
+    g.fillStyle(0x5a3618).fillRect(13, 15, 5, 2).fillRect(16, 10, 2, 4).fillRect(7, 15, 2, 2);
+    g.generateTexture('boulder', 24, 24);
+    g.destroy();
+
+    // ---- Seeker (24x24): a glowing magenta orb with a white core
+    g = scene.add.graphics();
+    g.fillStyle(0xff40c0, 0.35).fillCircle(12, 12, 12);
+    g.fillStyle(0x1c0a02).fillCircle(12, 12, 8);
+    g.fillStyle(0xff40c0).fillCircle(12, 12, 7);
+    g.fillStyle(0xffb0e8).fillCircle(10, 10, 4);
+    g.fillStyle(0xffffff).fillCircle(10, 10, 2);
+    g.generateTexture('seeker', 24, 24);
+    g.destroy();
+
     // ---- Checker (finish gate / HUD)
     g = scene.add.graphics();
     g.fillStyle(0xfcfcfc).fillRect(0, 0, 16, 16);

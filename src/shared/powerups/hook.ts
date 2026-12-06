@@ -2,6 +2,7 @@ import { PLAYER_H, PLAYER_W, TILE } from '../constants';
 import { Level, tileAt } from '../level/level';
 import { isSolidTile, slopeRise } from '../level/tiles';
 import { centre, lineOfSight } from '../sim/progress';
+import { runnerAhead } from '../sim/projectiles';
 import type { ActivationContext } from './types';
 
 /** A body at this top-left position is clear of the ground. */
@@ -35,19 +36,18 @@ function progressAt(level: Level, c: { x: number; y: number }, from: number, to:
     return best;
 }
 
-/** Latch onto the nearest visible runner and pull both of you to the point half way between. */
+/**
+ * Latch onto the runner right in front of you (the next one ahead on the racing line) and pull
+ * both of you to the point half way between: they lose ground, you gain it. Only if you can see them.
+ */
 export function fireHook({ state, level, player }: ActivationContext): boolean {
     const me = state.players[player];
     const a = centre(me);
-    let other = -1, bestD = Infinity;
-    state.players.forEach((p, i) => {
-        if (i === player || !p.alive || p.finished) return;
-        const c = centre(p), d = Math.hypot(c.x - a.x, c.y - a.y);
-        if (d < bestD && lineOfSight(level, a.x, a.y, c.x, c.y)) { bestD = d; other = i; }
-    });
-    if (other < 0) return false; // nobody in sight: keep the item
+    const other = runnerAhead(state, player);
+    if (other < 0) return false; // nobody ahead: keep the item
     const you = state.players[other];
     const b = centre(you);
+    if (!lineOfSight(level, a.x, a.y, b.x, b.y)) return false; // not in sight: keep the item
     const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
     const spot = freeSpot(level, m.x, m.y);
     if (!spot) return false;
