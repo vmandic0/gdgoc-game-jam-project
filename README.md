@@ -5,7 +5,7 @@ build speed down slopes and carry it up the next one or straight up a wall, thro
 open-air stretches. Get a whole screen ahead of a rival and they're out.
 
 ## Presentation
-[Void Dash pitch deck (Canva)](https://canva.link/4yutc3hw5qkpbc7)
+[Ultra Mario pitch deck (Canva)](https://canva.link/4yutc3hw5qkpbc7)
 
 ## Movement
 
