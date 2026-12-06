@@ -2,7 +2,7 @@ import { Scene } from 'phaser';
 import { characterById } from '../../shared/characters';
 import { MENU_H, MENU_W, PLAYER_W, VIEW_H, VIEW_W } from '../../shared/constants';
 import { powerUp } from '../../shared/powerups';
-import type { GameEvent, PlayerState } from '../../shared/sim';
+import { standings, type GameEvent, type PlayerState } from '../../shared/sim';
 import { setMusicVolume, sfx } from '../audio';
 import { FONT } from '../assets/generated';
 import { net } from '../net/NetClient';
@@ -11,6 +11,7 @@ import { OnlineSession } from '../session/OnlineSession';
 import { bestTime } from '../storage/bestTimes';
 import { confirmDialog, Dialog, dialog } from '../ui/dialog';
 import { CameraRig } from '../view/CameraRig';
+import { showControls } from '../view/controlsHint';
 import { Effects } from '../view/Effects';
 import { Hud } from '../view/Hud';
 import { hex, RunnerView } from '../view/RunnerView';
@@ -70,12 +71,15 @@ export class Game extends Scene {
         // Draw local players on top, first player topmost.
         this.runners = s.players.map((p, i) => new RunnerView(this, p.character, p.name, 100 - i, p.skin));
         this.fx = new Effects(this, this.rig);
+        showControls(this, this.rig, lvl, this.session.mode, locals);
+        // Local versus: player 1 spectates with A / D, player 2 with the arrows.
+        const spectateKeys = this.session.mode === 'local' && locals.length > 1 ? ['A / D', 'LEFT / RIGHT'] : ['LEFT / RIGHT'];
 
         const best = this.session.mode === 'single' ? bestTime(this.session.levelId, this.session.seed) : null;
         this.scene.launch('Overlay', {
             ready: (overlay: Scene) => {
                 this.overlay = overlay;
-                this.hud = new Hud(overlay, this.session.state, lvl.nodes.length, locals, best, this.session.mode === 'online' ? locals[0] : null);
+                this.hud = new Hud(overlay, this.session.state, lvl.nodes.length, locals, best, spectateKeys);
                 if (data.notice) this.hud.toast(data.notice.toUpperCase(), '#ff8080');
             },
         });
@@ -83,8 +87,8 @@ export class Game extends Scene {
         // P pauses. Not ESC: in fullscreen the browser keeps that one to leave fullscreen.
         const onKey = (e: KeyboardEvent) => {
             if (e.code === 'KeyP') { if (!e.repeat) this.openPause(); }
-            else if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.spectate(-1);
-            else if (e.code === 'ArrowRight' || e.code === 'KeyD') this.spectate(1);
+            else if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.spectate(e.code, -1);
+            else if (e.code === 'ArrowRight' || e.code === 'KeyD') this.spectate(e.code, 1);
         };
         window.addEventListener('keydown', onKey);
 
@@ -114,10 +118,16 @@ export class Game extends Scene {
         });
     }
 
-    /** Online, once you're out or done: left / right picks which runner to watch. */
-    private spectate(step: -1 | 1) {
-        if (this.session.mode !== 'online' || this.menu || this.session.state.phase !== 'running') return;
-        this.rig.spectate(this.session.state, this.session.local[0].player, step);
+    /**
+     * Once you're out or done, left / right picks which runner to watch. In local versus A / D
+     * is player 1's, the arrows player 2's.
+     */
+    private spectate(code: string, step: -1 | 1) {
+        const s = this.session.state;
+        if (s.players.length < 2 || this.menu || s.phase !== 'running') return;
+        const locals = this.session.local;
+        const who = locals.length > 1 && code.startsWith('Arrow') ? locals[1] : locals[0];
+        if (this.rig.spectate(s, who.player, step)) sfx(this, 'select');
     }
 
     /** Offline, the race is frozen while the pause menu (or its confirmation) is up. */
@@ -183,11 +193,13 @@ export class Game extends Scene {
             this.footsteps(s.tick, s.players);
         }
 
-        s.players.forEach((p, i) => this.runners[i].update(p, pos[i].x, pos[i].y, s.tick));
+        // Race places over the runners' heads (versus only).
+        const order = s.players.length > 1 ? standings(s.players) : null;
+        s.players.forEach((p, i) => this.runners[i].update(p, pos[i].x, pos[i].y, s.tick, order ? order.indexOf(i) : null));
         this.rig.update(s, pos, cam, delta);
         this.world.update(s.tick, s.boxCooldown, s.bananas, s.projectiles);
         this.updateTags(pos, delta);
-        this.hud?.update(s, this.session.mode === 'online' ? this.rig.watching(s, this.session.local[0].player) : null);
+        this.hud?.update(s, player => this.rig.watching(s, player));
 
         if (s.phase === 'over' && !this.ending) this.finish();
     }
@@ -262,6 +274,7 @@ export class Game extends Scene {
                 sfx(this, 'box_hit');
                 break;
             case 'finish':
+                this.runners[e.player].celebrate();
                 if (s.players.length > 1) this.hud?.toast(`${name(e.player)} FINISHED!`, color(e.player));
                 sfx(this, 'win');
                 break;
@@ -286,11 +299,13 @@ export class Game extends Scene {
         else if (winner >= 0) this.hud?.showBanner(`${s.players[winner].name.toUpperCase()}\nWINS!`, hex(characterById(s.players[winner].character).color));
         else this.hud?.showBanner('NOBODY WINS!');
 
-        this.time.delayedCall(1800, () => {
+        // Give a finish its moment (zoom, flip, confetti) before the results.
+        const justFinished = s.players.some(p => p.finished && s.raceTicks - p.finishTick < 30);
+        this.time.delayedCall(justFinished ? 3200 : 1800, () => {
             const result: ResultsData = {
                 mode: this.session.mode, levelId: this.session.levelId, seed: this.session.seed,
                 winner, reason: s.endReason,
-                players: s.players.map(({ name, character, finishTick, alive, progress, outTick }) => ({ name, character, finishTick, alive, progress, outTick })),
+                players: s.players.map(({ name, character, skin, finishTick, alive, progress, outTick }) => ({ name, character, skin, finishTick, alive, progress, outTick })),
                 raceTicks: s.raceTicks, again: this.setup.again,
             };
             this.scene.start('Results', result);

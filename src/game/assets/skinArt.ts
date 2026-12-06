@@ -57,7 +57,7 @@ function recolor(px: Uint8ClampedArray, swaps: Swap[]) {
     }
 }
 
-function toHsl(r: number, g: number, b: number): [number, number, number] {
+export function toHsl(r: number, g: number, b: number): [number, number, number] {
     r /= 255; g /= 255; b /= 255;
     const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, l = (max + min) / 2;
     if (!d) return [0, 0, l];
@@ -65,7 +65,7 @@ function toHsl(r: number, g: number, b: number): [number, number, number] {
     return [h * 60, d / (1 - Math.abs(2 * l - 1)), l];
 }
 
-function toRgb(h: number, s: number, l: number): [number, number, number] {
+export function toRgb(h: number, s: number, l: number): [number, number, number] {
     const f = (n: number) => {
         const k = (n + h / 30) % 12;
         return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
