@@ -32,7 +32,7 @@ export interface Order { id: string; amount: number; customer: string; name: str
 const orderParams = (o: Order) => ({
     MERCHANTPAYMENTID: o.id, AMOUNT: o.amount.toFixed(2), CURRENCY, CUSTOMER: o.customer,
     // The gateway wants contact details; the game has none, so these are placeholders.
-    CUSTOMERNAME: o.name, CUSTOMEREMAIL: `${o.name.toLowerCase()}@players.voiddash.example`, CUSTOMERPHONE: '0600000000',
+    CUSTOMERNAME: o.name, CUSTOMEREMAIL: `${o.name.toLowerCase()}@players.umario.example`, CUSTOMERPHONE: '0600000000',
 });
 
 /** A session for Payten's hosted payment page. Returns the token and the page to send the player to. */

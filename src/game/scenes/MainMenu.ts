@@ -12,7 +12,7 @@ export class MainMenu extends Scene {
 
     create(data: { message?: string }) {
         const cx = MENU_W / 2;
-        backdrop(this, 'VOID DASH', 80);
+        backdrop(this, 'ULTRA MARIO', 80);
         CHARACTERS.forEach((c, i) => {
             const x = cx + (i - (CHARACTERS.length - 1) / 2) * 90;
             const look = myLook(c.id) ?? c.id;

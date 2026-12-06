@@ -1,4 +1,4 @@
-# Void Dash
+# Ultra Mario
 
 A 1-4 player platformer race with momentum. Run, double jump, grab and kick off walls,
 build speed down slopes and carry it up the next one or straight up a wall, through caves and
@@ -216,7 +216,7 @@ always-on service.
 hand-made courses (top 10 plus your place). Without these steps the game works as before.
 1. On console.firebase.google.com: Add project (Analytics not needed).
 2. Build -> Authentication -> Get started -> enable **Email/Password**. Names are stored as
-   accounts (`name@players.voiddash.example`, the 6 digit PIN is the password).
+   accounts (`name@players.umario.example`, the 6 digit PIN is the password).
 3. Build -> Firestore Database -> Create database (production mode, e.g. `europe-west3`).
 4. Firestore -> Rules: paste the contents of `firestore.rules` and Publish.
 5. Project settings -> General: copy the **Project ID** and **Web API Key**.
@@ -241,7 +241,7 @@ plan and can't hold WebSockets. That's why the server goes on Render.
 
 The itch upload is only the client; the online rooms and the shop run on the Render service.
 1. Deploy to Render first (above) and set `PUBLIC_URL=https://<name>.onrender.com` there.
-2. `npm run build:itch -- wss://<name>.onrender.com` makes `void-dash-itch.zip`
+2. `npm run build:itch -- wss://<name>.onrender.com` makes `ultra-mario-itch.zip`
    (it reads `VITE_FIREBASE_*` from `.env`).
 3. itch.io -> upload the zip as an HTML5 game, "play in browser".
 

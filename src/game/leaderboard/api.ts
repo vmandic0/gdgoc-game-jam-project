@@ -25,7 +25,7 @@ const AUTH = `${api('identitytoolkit.googleapis.com', 9099)}/v1/accounts`;
 const TOKEN = `${api('securetoken.googleapis.com', 9099)}/v1/token`;
 const STORE = `${EMULATOR ? `http://${EMULATOR}:8080` : 'https://firestore.googleapis.com'}/v1/projects/${PROJECT}/databases/(default)/documents`;
 /** names are accounts; this domain never receives mail (must match firestore.rules) */
-const DOMAIN = 'players.voiddash.example';
+const DOMAIN = 'players.umario.example';
 
 /** The name this browser has reserved. The PIN itself is never stored. */
 export interface Account { name: string; uid: string; refreshToken: string; }

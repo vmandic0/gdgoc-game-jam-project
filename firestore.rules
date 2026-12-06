@@ -17,7 +17,7 @@ service cloud.firestore {
         return d.keys().hasOnly(['name', 'ticks'])
           && d.name is string && d.name.size() <= 12
           && d.ticks is int && d.ticks >= 60 && d.ticks <= 216000
-          && request.auth.token.email == d.name.lower() + '@players.voiddash.example';
+          && request.auth.token.email == d.name.lower() + '@players.umario.example';
       }
     }
   }

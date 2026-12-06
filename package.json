@@ -1,6 +1,6 @@
 {
-  "name": "void-dash",
-  "description": "Void Dash: a 1-4 player platformer race (Phaser 4 + Node server).",
+  "name": "ultra-mario",
+  "description": "Ultra Mario: a 1-4 player platformer race (Phaser 4 + Node server).",
   "version": "1.4.0",
   "repository": {
     "type": "git",

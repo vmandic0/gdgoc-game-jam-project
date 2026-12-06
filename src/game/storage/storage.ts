@@ -1,5 +1,5 @@
 /** Small typed wrapper over localStorage that never throws (private mode, quota, etc.). */
-const PREFIX = 'voiddash:';
+const PREFIX = 'umario:';
 
 export function load<T>(key: string, fallback: T): T {
     try {

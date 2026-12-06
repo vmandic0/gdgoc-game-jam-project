@@ -2,7 +2,7 @@
 # Render dashboard -> New -> Blueprint -> pick this repo.
 services:
   - type: web
-    name: void-dash
+    name: ultra-mario
     runtime: node
     plan: free
     region: frankfurt          # closest Render region to Serbia (lowest ping)

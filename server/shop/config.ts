@@ -12,7 +12,7 @@ export const payten = {
     /** start of every order id, so teams sharing a test account don't collide */
     /** Halk bank fields on every payment; PAYTEN_HALK=off leaves them out (for testing other cards) */
     halk: (env.PAYTEN_HALK ?? 'on').toLowerCase() !== 'off',
-    orderPrefix: env.PAYTEN_ORDER_PREFIX || 'voiddash',
+    orderPrefix: env.PAYTEN_ORDER_PREFIX || 'umario',
 };
 
 export const paytenConfigured = () => !!(payten.merchant && payten.user && payten.password);

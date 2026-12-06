@@ -1,5 +1,5 @@
 /**
- * Void Dash game server: serves the built client (dist/) over HTTP and runs online rooms
+ * Ultra Mario game server: serves the built client (dist/) over HTTP and runs online rooms
  * over WebSocket on the same port. Deploy as one Node web service (e.g. Render).
  *
  *   npm run server          (dev: build + run on :8787)
@@ -36,7 +36,7 @@ const http = createServer((req, res) => {
     let file = normalize(join(STATIC_DIR, decodeURIComponent(url.pathname)));
     if (!file.startsWith(STATIC_DIR)) { res.writeHead(403).end(); return; }
     if (!existsSync(file) || statSync(file).isDirectory()) file = join(STATIC_DIR, 'index.html');
-    if (!existsSync(file)) { res.writeHead(404, { 'content-type': 'text/plain' }).end('Void Dash server is running (no client build found).'); return; }
+    if (!existsSync(file)) { res.writeHead(404, { 'content-type': 'text/plain' }).end('Ultra Mario server is running (no client build found).'); return; }
     res.writeHead(200, { 'content-type': MIME[extname(file)] ?? 'application/octet-stream' });
     createReadStream(file).pipe(res);
 });
@@ -118,7 +118,7 @@ function loop() {
 loop();
 
 http.listen(PORT, () => {
-    console.log(`Void Dash server on port ${PORT} (static: ${STATIC_DIR})`);
+    console.log(`Ultra Mario server on port ${PORT} (static: ${STATIC_DIR})`);
     if (!existsSync(join(STATIC_DIR, 'index.html'))) { console.log('No client build found: run "npm run build-nolog" first.'); return; }
     console.log(`  This computer:        http://localhost:${PORT}`);
     for (const list of Object.values(networkInterfaces())) {
