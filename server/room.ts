@@ -27,6 +27,8 @@ export class Room {
     readonly members: Member[] = [];
     host = 0;
     levelId = 'random';
+    /** the elimination zone (host's choice in the lobby) */
+    zone = true;
     private match: { state: MatchState; level: Level; events: GameEvent[] } | null = null;
     /** open character-trade questions (by member, so they survive index shifts) */
     private swaps: { from: Member; to: Member }[] = [];
@@ -95,6 +97,9 @@ export class Room {
             case 'setLevel':
                 if (i === this.host && !this.match) { this.levelId = levelEntry(msg.levelId).id; this.broadcastLobby(); }
                 break;
+            case 'setZone':
+                if (i === this.host && !this.match) { this.zone = !!msg.on; this.broadcastLobby(); }
+                break;
             case 'start':
                 if (i === this.host && !this.match) this.start(socket);
                 break;
@@ -150,11 +155,11 @@ export class Room {
         const seed = (Math.random() * 2 ** 31) >>> 0;
         const players = this.members.map(m => this.info(m));
         const level = withStartPlatforms(buildLevel(this.levelId, seed), players.length);
-        const state = createMatch(level, players, rulesFor('online', players.length), seed);
+        const state = createMatch(level, players, rulesFor('online', players.length, { zone: this.zone }), seed);
         this.match = { state, level, events: [] };
         this.members.forEach((m, you) => {
             m.queue = []; m.ack = 0; m.lastInput = NO_INPUT;
-            this.send(m.socket, { t: 'start', levelId: this.levelId, seed, you, players });
+            this.send(m.socket, { t: 'start', levelId: this.levelId, seed, you, players, zone: this.zone });
         });
     }
 
@@ -190,7 +195,7 @@ export class Room {
     private broadcastLobby() {
         const players: LobbyPlayer[] = this.members.map(m => ({ ...this.info(m), connected: !!m.socket }));
         this.members.forEach((m, you) => this.send(m.socket, {
-            t: 'lobby', code: this.code, you, host: this.host, players, levelId: this.levelId, inMatch: this.inMatch,
+            t: 'lobby', code: this.code, you, host: this.host, players, levelId: this.levelId, zone: this.zone, inMatch: this.inMatch,
         }));
     }
 
