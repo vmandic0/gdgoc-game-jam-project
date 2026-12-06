@@ -18,3 +18,55 @@ html, body {
     justify-content: center;
     align-items: center;
 }
+
+/* On-screen controls for phones (src/game/input/touch.ts). Hidden until a race starts. */
+html, body { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+#app { position: relative; }
+
+#touch-controls {
+    display: none;
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 10;
+}
+
+.tc-btn {
+    position: absolute;
+    pointer-events: auto;
+    width: 17vmin;
+    height: 17vmin;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.16);
+    border: 2px solid rgba(255, 255, 255, 0.45);
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 6vmin;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    touch-action: none;
+}
+
+.tc-btn.tc-on { background: rgba(255, 255, 255, 0.42); }
+
+/* left thumb: move */
+.tc-left  { left: calc(4vmin + env(safe-area-inset-left)); bottom: calc(5vmin + env(safe-area-inset-bottom)); }
+.tc-right { left: calc(25vmin + env(safe-area-inset-left)); bottom: calc(5vmin + env(safe-area-inset-bottom)); }
+
+/* right thumb: jump above drop, item to their left */
+.tc-up    { right: calc(4vmin + env(safe-area-inset-right)); bottom: calc(25vmin + env(safe-area-inset-bottom)); width: 19vmin; height: 19vmin; }
+.tc-down  { right: calc(5vmin + env(safe-area-inset-right)); bottom: calc(4vmin + env(safe-area-inset-bottom)); }
+.tc-item  {
+    right: calc(26vmin + env(safe-area-inset-right)); bottom: calc(13vmin + env(safe-area-inset-bottom));
+    width: 15vmin; height: 15vmin;
+    font-family: "Press Start 2P", monospace; font-size: 2.6vmin;
+    background: rgba(252, 224, 96, 0.22); border-color: rgba(252, 224, 96, 0.7); color: #fce060;
+}
+
+.tc-pause {
+    top: calc(3vmin + env(safe-area-inset-top)); right: calc(3vmin + env(safe-area-inset-right));
+    width: 10vmin; height: 10vmin; border-radius: 2vmin;
+    font-family: "Press Start 2P", monospace; font-size: 3vmin;
+}

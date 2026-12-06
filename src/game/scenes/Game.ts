@@ -5,6 +5,7 @@ import { powerUp } from '../../shared/powerups';
 import { standings, type GameEvent, type PlayerState } from '../../shared/sim';
 import { setMusicVolume, sfx } from '../audio';
 import { FONT } from '../assets/generated';
+import { showTouchControls } from '../input/touch';
 import { net } from '../net/NetClient';
 import type { MatchSession, Vec } from '../session/MatchSession';
 import { OnlineSession } from '../session/OnlineSession';
@@ -72,6 +73,8 @@ export class Game extends Scene {
         this.runners = s.players.map((p, i) => new RunnerView(this, p.character, p.name, 100 - i, p.skin));
         this.fx = new Effects(this, this.rig);
         showControls(this, this.rig, lvl, this.session.mode, locals);
+        // Phones get on-screen buttons (one player per device, so not in local versus).
+        showTouchControls(this.session.mode !== 'local');
         // Local versus: player 1 spectates with A / D, player 2 with the arrows.
         const spectateKeys = this.session.mode === 'local' && locals.length > 1 ? ['A / D', 'LEFT / RIGHT'] : ['LEFT / RIGHT'];
 
@@ -108,6 +111,7 @@ export class Game extends Scene {
         const session = this.session;
         this.events.once('shutdown', () => {
             window.removeEventListener('keydown', onKey);
+            showTouchControls(false);
             offs.forEach(o => o());
             this.closeMenu();
             this.scene.stop('Overlay');
@@ -193,8 +197,8 @@ export class Game extends Scene {
             this.footsteps(s.tick, s.players);
         }
 
-        // Race places over the runners' heads (versus only).
-        const order = s.players.length > 1 ? standings(s.players) : null;
+        // Race places over the runners' heads (versus only, once the race is on).
+        const order = s.players.length > 1 && s.phase !== 'countdown' ? standings(s.players) : null;
         s.players.forEach((p, i) => this.runners[i].update(p, pos[i].x, pos[i].y, s.tick, order ? order.indexOf(i) : null));
         this.rig.update(s, pos, cam, delta);
         this.world.update(s.tick, s.boxCooldown, s.bananas, s.projectiles);
