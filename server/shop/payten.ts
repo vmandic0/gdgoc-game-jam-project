@@ -43,7 +43,7 @@ export async function startPayment(o: Order, returnUrl: string, saveCard: boolea
         // customer-initiated transaction (CIT) of the stored card.
         EXTRA: encodeURI(JSON.stringify({
             ...(payten.halk && { 'HALK_SRB.COFINDICATOR': 'C103', 'HALK_SRB.COFSTARTER': 'Y' }), SALE: 'YES',
-            ...(saveCard && { saveCard: 'YES', RecurringType: 'Subscription', Recurring: 'C' }),
+            ...(saveCard && { saveCard: 'YES' }),
         })),
     });
     if (!approved(r) || !r.sessionToken) throw new Error(`Payten SESSIONTOKEN: ${why(r)}`);
