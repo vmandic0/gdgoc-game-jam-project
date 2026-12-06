@@ -1,6 +1,7 @@
 import { Scene } from 'phaser';
 import { SKINS } from '../../shared/skins';
 import { CHARACTER_ART, CharacterArt, characterAnim, characterTexture, Pose } from './characterArt';
+import { generateDeathArt, preloadDeathArt } from './deathArt';
 import { CLOUD_IMAGE, CLOUD_URL, generateWorldTextures } from './generated';
 import { generatePixelRunner } from './pixelRunner';
 import { generatePowerUpArt, preloadPowerUpArt } from './powerupArt';
@@ -16,6 +17,7 @@ export function preloadAssets(scene: Scene) {
         }
     }
     preloadPowerUpArt(scene);
+    preloadDeathArt(scene);
     scene.load.image(CLOUD_IMAGE, CLOUD_URL);
 }
 
@@ -23,6 +25,7 @@ export function preloadAssets(scene: Scene) {
 export function buildAssets(scene: Scene) {
     generateWorldTextures(scene);
     generatePowerUpArt(scene);
+    generateDeathArt(scene);
     for (const [id, art] of Object.entries(CHARACTER_ART)) {
         const key = characterTexture(id);
         if (!scene.textures.exists(key)) generatePixelRunner(scene, key, art.pixelColor ?? 0x808080);

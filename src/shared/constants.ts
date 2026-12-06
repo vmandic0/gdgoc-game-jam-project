@@ -85,7 +85,7 @@ export const CAMERA_FALL_MIN_DROP = 2 * TILE;
 export const CAMERA_FALL_LOOK_ROWS = 11;       // ...by this many extra tiles, to see the landing
 /** Versus: the camera moves down to keep lower runners this far above the bottom edge. */
 export const CAMERA_KEEP_MARGIN = 2 * TILE;
-export const OFFSCREEN_MARGIN = 24;
+export const OFFSCREEN_MARGIN = 72;
 
 // --- Match ---
 export const COUNTDOWN_TICKS = 3 * TICK_RATE;

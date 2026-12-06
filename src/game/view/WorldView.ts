@@ -1,5 +1,5 @@
 import { GameObjects, Scene, Tilemaps } from 'phaser';
-import { BANANA_SIZE, MENU_W, TILE, VIEW_H, VIEW_W } from '../../shared/constants';
+import { BANANA_SIZE, MENU_W, TILE, VIEW_H, VIEW_W, VIEW_ZOOM } from '../../shared/constants';
 import { isSolidTile, Level, slopeRise, tileAt, TILE_AIR, TILE_BRICK, TILE_ITEM, TILE_PIPE, TILE_SOLID, TILE_SPIKE } from '../../shared/level';
 import { hash32 } from '../../shared/rng';
 import { projectilePos, type Banana, type Projectile } from '../../shared/sim';
@@ -36,10 +36,11 @@ export class WorldView {
             cam.setBackgroundColor(SKY);
             // Shorter (split screen) views get smaller hills so they don't fill the sky.
             const hillScale = ZOOM_OUT * (cam.height < VIEW_H ? 0.6 : 1);
-            const clouds = scene.add.tileSprite(0, 0, cam.width, cam.height, 'clouds').setOrigin(0).setScrollFactor(0)
-                .setTileScale(ZOOM_OUT).setDepth(-10);
-            const hills = scene.add.tileSprite(0, cam.height - 260 * hillScale, cam.width, 260 * hillScale, 'hills')
-                .setOrigin(0).setScrollFactor(0).setTileScale(hillScale).setDepth(-9);
+            // Sized to the view at its normal zoom; update() rescales them when the camera zooms or tilts.
+            const clouds = scene.add.tileSprite(0, 0, cam.width, cam.height, 'clouds').setOrigin(0.5).setScrollFactor(0)
+                .setTileScale(ZOOM_OUT * VIEW_ZOOM).setDepth(-10);
+            const hills = scene.add.tileSprite(0, 0, cam.width, 260 * hillScale * VIEW_ZOOM, 'hills')
+                .setOrigin(0.5, 1).setScrollFactor(0).setTileScale(hillScale * VIEW_ZOOM).setDepth(-9);
             for (const other of cameras) if (other !== cam) other.ignore([clouds, hills]);
             return { clouds, hills };
         });
@@ -159,6 +160,12 @@ export class WorldView {
     update(tick: number, boxCooldown: readonly number[], bananas: readonly Banana[], projectiles: readonly Projectile[] = []) {
         this.backdrops.forEach(({ clouds, hills }, i) => {
             const cam = this.cameras[i];
+            // Screen-fixed objects still zoom (and tilt) about the view's centre: undo that, with
+            // some overscan for the tilt, so they always fill the view.
+            const tilted = (cam as unknown as { rotation: number }).rotation !== 0;
+            const k = (tilted ? 1.12 : 1) / cam.zoom, w = cam.width, h = cam.height;
+            clouds.setPosition(w / 2, h / 2).setScale(k);
+            hills.setPosition(w / 2, h / 2 + h * k / 2).setScale(k, 1 / cam.zoom);
             hills.tilePositionX = cam.scrollX * 0.3;
             clouds.tilePositionX = cam.scrollX * 0.1 + tick * 0.15;
             clouds.tilePositionY = cam.scrollY * 0.1;
