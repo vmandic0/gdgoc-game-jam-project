@@ -1,6 +1,6 @@
 import { AUTO, Game, Scale } from 'phaser';
 import { MENU_H, MENU_W } from '../shared/constants';
-import { toggleFullscreen } from './fullscreen';
+import { fullscreenOnTap, toggleFullscreen } from './fullscreen';
 import { Boot } from './scenes/Boot';
 import { Credits } from './scenes/Credits';
 import { CourseSelect } from './scenes/CourseSelect';
@@ -27,6 +27,7 @@ const config: Phaser.Types.Core.GameConfig = {
 
 const StartGame = (parent: string) => {
     const game = new Game({ ...config, parent });
+    fullscreenOnTap();
     // F toggles fullscreen from anywhere (except while typing a name / room code)
     window.addEventListener('keydown', e => {
         const typing = game.scene.isActive('Options') || game.scene.isActive('OnlineMenu');

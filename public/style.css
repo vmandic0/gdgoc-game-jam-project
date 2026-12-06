@@ -10,6 +10,8 @@ html, body {
 #app, #game-container {
     width: 100vw;
     height: 100vh;
+    /* Phones: only the part the browser's own bars leave visible. */
+    height: 100dvh;
     overflow: hidden;
 }
 
@@ -69,4 +71,41 @@ html, body { touch-action: none; -webkit-user-select: none; user-select: none; -
     top: calc(3vmin + env(safe-area-inset-top)); right: calc(3vmin + env(safe-area-inset-right));
     width: 10vmin; height: 10vmin; border-radius: 2vmin;
     font-family: "Press Start 2P", monospace; font-size: 3vmin;
+}
+
+/* Phones held upright: the game is landscape only. */
+#rotate {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: #5c94fc;
+    color: #fce060;
+    font-family: "Press Start 2P", monospace;
+    font-size: 5vmin;
+    line-height: 1.8;
+    text-align: center;
+    text-shadow: 0.6vmin 0.6vmin 0 #000;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6vmin;
+}
+
+#rotate .phone {
+    width: 18vmin;
+    height: 32vmin;
+    border: 1.6vmin solid #fcfcfc;
+    border-radius: 3vmin;
+    box-shadow: 0.6vmin 0.6vmin 0 #000;
+    animation: rotate-phone 1.8s ease-in-out infinite;
+}
+
+@keyframes rotate-phone {
+    0%, 20% { transform: rotate(0deg); }
+    60%, 100% { transform: rotate(-90deg); }
+}
+
+@media (orientation: portrait) and (pointer: coarse) {
+    #rotate { display: flex; }
 }

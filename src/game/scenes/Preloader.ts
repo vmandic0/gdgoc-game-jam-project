@@ -2,6 +2,7 @@ import { Scene } from 'phaser';
 import { FONT } from '../assets/generated';
 import { buildAssets, preloadAssets } from '../assets/loader';
 import { applyMasterVolume, preloadAudio, startMusic } from '../audio';
+import { isTouchDevice } from '../input/touch';
 import { takePaymentResult } from '../shop/api';
 
 export class Preloader extends Scene {
@@ -20,7 +21,7 @@ export class Preloader extends Scene {
         // The browser only allows sound after a click or key press,
         // so wait for one here. The music starts the moment it happens.
         const { width, height } = this.scale;
-        const prompt = this.add.text(width / 2, height / 2, 'CLICK OR PRESS ANY KEY', {
+        const prompt = this.add.text(width / 2, height / 2, isTouchDevice() ? 'TAP TO START' : 'CLICK OR PRESS ANY KEY', {
             fontFamily: FONT, fontSize: 28, color: '#fce060', stroke: '#000000', strokeThickness: 6,
         }).setOrigin(0.5);
         this.tweens.add({ targets: prompt, alpha: 0.3, duration: 600, yoyo: true, repeat: -1 });
