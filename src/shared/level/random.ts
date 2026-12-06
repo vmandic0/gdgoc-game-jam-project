@@ -86,7 +86,7 @@ function placeNext(cv: Carver, rng: Rng, cur: Cursor, difficulty: number, placed
     const uses = (id: string) => placed.filter(p => p.type === `prefab:${id}`).length;
     const usable = prefabs.filter(p => (p.minDifficulty ?? 0) <= difficulty && uses(p.id) < (opts.prefabMaxUses ?? 2)
         && last.type !== `prefab:${p.id}`);
-    if (usable.length && rng.chance(opts.prefabChance ?? 0.15)) {
+    if (usable.length && rng.chance(opts.prefabChance ?? 0.3)) {
         for (const def of weightedOrder(rng, usable.map(p => [p, p.weight ?? 1]))) {
             candidates.push({ type: `prefab:${def.id}`, make: () => prefabPlan(def, cur, wantOpen && !!def.open) });
         }

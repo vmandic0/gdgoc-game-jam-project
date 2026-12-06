@@ -131,11 +131,7 @@ export class Game extends Scene {
         sfx(this, 'menu_open');
         this.menu = dialog(overlay, online ? 'MENU' : 'PAUSED', [
             { kind: 'button', label: 'RESUME', action: () => this.closeMenu() },
-            {
-                kind: 'button', label: online ? 'RESTART (HOST)' : 'RESTART',
-                enabled: () => !online || net.isHost,
-                action: () => this.restartRace(),
-            },
+            ...(online ? [] : [{ kind: 'button' as const, label: 'RESTART', action: () => this.restartRace() }]),
             { kind: 'button', label: 'EXIT', action: () => this.confirmExit() },
         ], () => this.closeMenu(), 'KeyP');
     }
@@ -156,7 +152,8 @@ export class Game extends Scene {
 
     private restartRace() {
         if (this.session.mode === 'online') {
-            this.ask('RESTART THE RACE FOR EVERYONE?', () => { this.closeMenu(); net.send({ t: 'restart' }); });
+            this.closeMenu();
+            this.hud?.toast('RESTART IS DISABLED IN ONLINE MATCHES.', '#ff8080');
             return;
         }
         const again = this.setup.again!;
