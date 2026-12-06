@@ -11,8 +11,7 @@ const ARTWORK = [
     { look: 'blue', who: 'PRINCESS PEACH', from: 'by Hans460 and itsame (mfgg.net)' },
     { look: 'yellow', who: 'PRINCESS DAISY', from: 'recolor of that Peach model by our team' },
 ];
-/** Sources still to come. */
-const AUDIO = ['Sources coming soon.'];
+const AUDIO = ['Music and sound effects by Kenny', 'freesound.org (CC0, free to use)'];
 
 export class Credits extends Scene {
     constructor() { super('Credits'); }

@@ -49,11 +49,11 @@ export const trainingGrounds: DesignedLevelDef = {
     ],
     signs: [
         { c: 10, r: 25, text: 'P: PAUSE   F: FULLSCREEN' },
-        { c: 10, r: 28, text: 'A D / ARROWS: MOVE\nW / UP: JUMP\n(JUMP AGAIN IN THE AIR)', localText: 'RED: A D move, W jump\nGREEN: ARROWS move, UP jump' },
+        { c: 10, r: 28, text: 'A D / ARROWS: MOVE\nW / UP: JUMP\n(JUMP AGAIN IN THE AIR)', localText: 'MARIO: A D move, W jump\nLUIGI: ARROWS move, UP jump' },
         { c: 19, r: 29, text: 'JUMP OVER THE SPIKES' },
-        { c: 27, r: 20, text: 'HIT ? BLOCKS WITH YOUR HEAD\nE: USE ITEM', localText: 'HIT ? BLOCKS WITH YOUR HEAD\nITEM: RED E, GREEN SPACE' },
+        { c: 27, r: 20, text: 'HIT ? BLOCKS WITH YOUR HEAD\nE: USE ITEM', localText: 'HIT ? BLOCKS WITH YOUR HEAD\nITEM: MARIO E, LUIGI SPACE' },
         { c: 33, r: 13, text: 'JUMP\nOFF THE\nWALLS' },
         { c: 17, r: 3, text: 'JUMP THE PIPE' },
-        { c: 8, r: 10, text: 'S / DOWN:\nDROP FAST', localText: 'RED S, GREEN DOWN:\nDROP FAST' },
+        { c: 8, r: 10, text: 'S / DOWN:\nDROP FAST', localText: 'MARIO S, LUIGI DOWN:\nDROP FAST' },
     ],
 };

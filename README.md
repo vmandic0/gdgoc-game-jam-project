@@ -243,7 +243,8 @@ The shop skins (Shadow, Frost, Violet, Emerald) are these same models, recolored
 
 ### Audio
 
-Sources coming soon.
+Music and sound effects (`public/assets/audio/`): Kenny, from freesound.org, license CC0
+(public domain, no attribution required).
 
 Mario, Luigi, Peach and Daisy belong to Nintendo. This is a hackathon fan project, not
 affiliated with or endorsed by Nintendo.
