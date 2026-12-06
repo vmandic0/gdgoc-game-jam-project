@@ -95,7 +95,9 @@ export function openStore(): Store {
     const raw = firebase.serviceAccount.trim();
     if (!raw) return new FileStore();
     try {
-        return new FirestoreStore(JSON.parse(raw.startsWith('{') ? raw : readFileSync(raw, 'utf8')) as ServiceAccount);
+        // The JSON itself (a paste that lost its outer braces still works), or the path of the file.
+        const json = raw.startsWith('{') ? raw : raw.startsWith('"') ? `{${raw.replace(/^\{|\}$/g, '')}}` : readFileSync(raw, 'utf8');
+        return new FirestoreStore(JSON.parse(json) as ServiceAccount);
     } catch (e) {
         console.warn(`FIREBASE_SERVICE_ACCOUNT can't be read, keeping purchases in a local file: ${(e as Error).message}`);
         return new FileStore();

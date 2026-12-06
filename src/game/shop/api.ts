@@ -21,8 +21,19 @@ async function call<T>(path: string, body?: object): Promise<T> {
     return data as T;
 }
 
+/** The first request after the free server slept can fail while it wakes up: try again. */
+async function withRetry<T>(work: () => Promise<T>, tries = 3): Promise<T> {
+    for (let i = 1; ; i++) {
+        try { return await work(); }
+        catch (e) {
+            if (i >= tries || (e as Error).message !== "CAN'T REACH THE SHOP") throw e;
+            await new Promise(r => setTimeout(r, 2500));
+        }
+    }
+}
+
 export async function shopState() {
-    const state = await call<ShopState>('/api/shop');
+    const state = await withRetry(() => call<ShopState>('/api/shop'));
     setOwned(state.owned);
     return state;
 }

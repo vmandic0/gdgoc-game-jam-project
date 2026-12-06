@@ -42,7 +42,7 @@ export async function startPayment(o: Order, returnUrl: string, saveCard: boolea
         // Halk bank parameters go on every payment. Saving the card also makes this the first,
         // customer-initiated transaction (CIT) of the stored card.
         EXTRA: encodeURI(JSON.stringify({
-            'HALK_SRB.COFINDICATOR': 'C103', 'HALK_SRB.COFSTARTER': 'Y', SALE: 'YES',
+            ...(payten.halk && { 'HALK_SRB.COFINDICATOR': 'C103', 'HALK_SRB.COFSTARTER': 'Y' }), SALE: 'YES',
             ...(saveCard && { saveCard: 'YES', RecurringType: 'Subscription', Recurring: 'C' }),
         })),
     });

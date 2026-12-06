@@ -10,6 +10,8 @@ export const payten = {
     /** optional: with it, results posted back are also signature-checked */
     secretKey: env.PAYTEN_SECRET_KEY ?? '',
     /** start of every order id, so teams sharing a test account don't collide */
+    /** Halk bank fields on every payment; PAYTEN_HALK=off leaves them out (for testing other cards) */
+    halk: (env.PAYTEN_HALK ?? 'on').toLowerCase() !== 'off',
     orderPrefix: env.PAYTEN_ORDER_PREFIX || 'voiddash',
 };
 
