@@ -174,6 +174,11 @@ hitbox stays 28x60 regardless of the art. If a sheet is missing, a built-in pixe
 character's colour is drawn instead. Shop skins are recolored from these sheets at load time
 (`src/game/assets/skinArt.ts`).
 
+Peach and Daisy (`blue`, `yellow`) have their own knock-out and finish-celebration frames:
+`blue_death.png`, `blue_cheer.png` and the `yellow_` pair (48x62 frames, 5 for death, 10 for
+cheer). Mario and Luigi use the Mario knock-out sheet (`death.png`) and the flip celebration.
+Worn shop skins keep the flip celebration, since the cheer frames aren't recolored.
+
 ## Online: how it works
 
 - The server is authoritative: it runs the same `src/shared/sim` code at 60 ticks/s for each room.

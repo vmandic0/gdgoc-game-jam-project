@@ -12,10 +12,22 @@ export const DEATH_FRAME_W = 53;
 export const DEATH_FRAME_H = 59;
 const BASE = 'death_base';
 
+/** Characters with their own hand-drawn knock-out and cheer strips (48x62 frames) instead of recolored Mario. */
+export const OWN_ART = ['blue', 'yellow'];
+export const OWN_FRAME_W = 48;
+export const OWN_FRAME_H = 62;
+export const cheerTexture = (character: string) => `cheer_${character}`;
+export const hasCheer = (scene: Scene, character: string) => scene.textures.exists(cheerTexture(character));
+
 export const deathTexture = (character: string) => `death_${character}`;
 
 export function preloadDeathArt(scene: Scene) {
     scene.load.spritesheet(BASE, DEATH_URL, { frameWidth: DEATH_FRAME_W, frameHeight: DEATH_FRAME_H });
+    for (const id of OWN_ART) {
+        const size = { frameWidth: OWN_FRAME_W, frameHeight: OWN_FRAME_H };
+        scene.load.spritesheet(deathTexture(id), `assets/characters/${id}_death.png`, size);
+        scene.load.spritesheet(cheerTexture(id), `assets/characters/${id}_cheer.png`, size);
+    }
 }
 
 export function generateDeathArt(scene: Scene) {
@@ -23,6 +35,7 @@ export function generateDeathArt(scene: Scene) {
     const base = scene.textures.get(BASE);
     const source = base.getSourceImage() as HTMLImageElement | HTMLCanvasElement;
     for (const c of CHARACTERS) {
+        if (scene.textures.exists(deathTexture(c.id))) continue; // drawn by hand
         const canvas = document.createElement('canvas');
         canvas.width = source.width; canvas.height = source.height;
         const ctx = canvas.getContext('2d')!;

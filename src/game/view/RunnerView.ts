@@ -4,6 +4,7 @@ import { PLAYER_H, PLAYER_W } from '../../shared/constants';
 import type { PlayerState } from '../../shared/sim';
 import { FONT } from '../assets/generated';
 import { CHARACTER_ART, CharacterArt, characterAnim, characterTexture, Pose } from '../assets/characterArt';
+import { cheerTexture, hasCheer } from '../assets/deathArt';
 import { powerUpTexture } from '../assets/powerupArt';
 
 export const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
@@ -27,9 +28,14 @@ export class RunnerView {
     private cheerAt: number | null = null;
 
     private readonly look: string;
+    private readonly character: string;
+    private readonly cheerArt: boolean;
+    private cheering = false;
 
     constructor(private scene: Scene, character: string, name: string, depth: number, skin?: string) {
         this.look = skin ?? character;
+        this.cheerArt = !skin && hasCheer(scene, character);
+        this.character = character;
         this.art = CHARACTER_ART[character] ?? Object.values(CHARACTER_ART)[0];
         this.color = characterById(character).color;
         this.sprite = scene.add.sprite(0, 0, characterTexture(this.look), 0)
@@ -56,7 +62,20 @@ export class RunnerView {
             : speed < 20 ? 'idle' : 'run';
 
         let lift = 0, spin = 0;
-        if (this.cheerAt !== null) {
+        if (this.cheerAt !== null && this.cheerArt) {
+            // Hand-drawn celebration: it loops its own frames, so just a few small hops.
+            const h = (this.scene.time.now - this.cheerAt) % HOP_EVERY_MS;
+            lift = h < HOP_MS ? HOP_HEIGHT * Math.sin(Math.PI * h / HOP_MS) : 0;
+            if (!this.cheering) {
+                this.cheering = true;
+                const key = cheerTexture(this.character), anim = `${key}_loop`;
+                if (!this.scene.anims.exists(anim)) {
+                    this.scene.anims.create({ key: anim, frames: this.scene.anims.generateFrameNumbers(key, {}), frameRate: 6, repeat: -1 });
+                }
+                this.sprite.setTexture(key).setScale(PLAYER_H / 62 * 1.05).play(anim);
+                this.pose = null;
+            }
+        } else if (this.cheerAt !== null) {
             const e = this.scene.time.now - this.cheerAt;
             if (e < FLIP_MS) {
                 const t = e / FLIP_MS;
@@ -70,8 +89,8 @@ export class RunnerView {
             }
         }
 
-        if (pose !== this.pose) { this.sprite.play(characterAnim(this.look, pose)); this.pose = pose; }
-        this.sprite.anims.timeScale = pose === 'run' ? Math.max(0.6, speed / 300) : 1;
+        if (!this.cheering && pose !== this.pose) { this.sprite.play(characterAnim(this.look, pose)); this.pose = pose; }
+        if (!this.cheering) this.sprite.anims.timeScale = pose === 'run' ? Math.max(0.6, speed / 300) : 1;
 
         // Art faces right; on a wall, the pose presses against it (or away, per config).
         const faceRight = p.wallDir !== 0 ? (this.art.wallFacing === 'wall' ? p.wallDir > 0 : p.wallDir < 0) : p.facing > 0;

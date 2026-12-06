@@ -1,7 +1,7 @@
 import { Scene } from 'phaser';
 import { PLAYER_H, PLAYER_W } from '../../shared/constants';
 import type { GameEvent, PlayerState } from '../../shared/sim';
-import { DEATH_FRAME_H, deathTexture } from '../assets/deathArt';
+import { deathTexture } from '../assets/deathArt';
 import type { Vec } from '../session/MatchSession';
 import type { CameraRig } from './CameraRig';
 import type { RunnerView } from './RunnerView';
@@ -101,7 +101,7 @@ export class Effects {
         const key = deathTexture(character);
         if (!this.scene.textures.exists(key)) return;
         const s = this.scene.add.sprite(x, y, key, 0).setOrigin(0.5, 1).setFlipX(facing < 0).setDepth(120)
-            .setScale(PLAYER_H / DEATH_FRAME_H * 1.05);
+            .setScale(PLAYER_H / this.scene.textures.getFrame(key, 0).height * 1.05);
         // [ends at (ms), frame, height above the feet at the end]
         const keys: [number, number, number][] = [[160, 0, 0], [330, 1, 40], [520, 2, 78], [860, 3, 0], [1500, 4, 0]];
         const FADE = 350;
