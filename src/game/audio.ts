@@ -55,9 +55,12 @@ export function preloadAudio(scene: Scene) {
     scene.load.setPath(prev);
 }
 
-/** Applies the saved master volume (Options -> SOUND) to every sound in the game. */
+/**
+ * Applies the saved master volume (Options -> SOUND) to every sound in the game. Curved, because
+ * ears hear loudness on a log scale: 1 is quiet (~3%), 5 is ~35%, 7 ~59%, 10 is full.
+ */
 export function applyMasterVolume(scene: Scene) {
-    scene.sound.volume = getVolume() / VOLUME_STEPS;
+    scene.sound.volume = (getVolume() / VOLUME_STEPS) ** 1.5;
 }
 
 /** Changes the master volume by `step` (clamped to 0..10), saves it and applies it right away. */
