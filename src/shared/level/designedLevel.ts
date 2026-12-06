@@ -23,6 +23,11 @@ export interface DesignedLevelDef {
     name: string;
     description?: string;
     rows: string[];
+    /**
+     * Outdoor level: the top row of the map is the sky line. Columns open in the top row stay
+     * open to the sky forever (no rock ceiling is added above the map). Leave a few empty rows.
+     */
+    openSky?: boolean;
     /** texts shown in the world, placed by tile column and row */
     signs?: { c: number; r: number; text: string; localText?: string }[];
 }
@@ -60,5 +65,7 @@ export function buildDesignedLevel(def: DesignedLevelDef): Level {
     if (!finish) throw new Error(`level '${def.id}': needs an F finish area`);
     while (spawnCells.length < MAX_PLAYERS) spawnCells.push(spawnCells[spawnCells.length % spawnCells.length]);
 
-    return gridToLevel(tiles, w, h, { id: def.id, name: def.name, seed: 0, spawnCells, boxCells, finish, signs: def.signs });
+    return gridToLevel(tiles, w, h, {
+        id: def.id, name: def.name, seed: 0, spawnCells, boxCells, finish, signs: def.signs, top: def.openSky ? 0 : undefined,
+    });
 }

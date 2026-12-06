@@ -9,6 +9,7 @@ import { net } from '../net/NetClient';
 import type { MatchSession } from '../session/MatchSession';
 import { bestTime, submitTime } from '../storage/bestTimes';
 import { backdrop, label } from '../ui/backdrop';
+import { blink } from '../ui/blink';
 import { confirmDialog } from '../ui/dialog';
 import { MenuList, MenuItem } from '../ui/MenuList';
 import { hex } from '../view/RunnerView';
@@ -45,7 +46,15 @@ export class Results extends Scene {
                 const prevBest = bestTime(d.levelId, d.seed);
                 const record = submitTime(d.levelId, d.seed, d.raceTicks);
                 label(this, cx, top, `TIME  ${formatTime(d.raceTicks)}`, board ? 24 : 32, '#fce060');
-                label(this, cx, top + (board ? 36 : 60), record ? (prevBest === null ? 'FIRST CLEAR!' : 'NEW BEST!') : `BEST  ${formatTime(prevBest!)}`, board ? 14 : 18);
+                const y = top + (board ? 36 : 60);
+                if (record && prevBest !== null) {
+                    // Beat the old best: blink it, with how much faster.
+                    const gain = ((prevBest - d.raceTicks) / 60).toFixed(2);
+                    blink(this, label(this, cx, y, `NEW BEST!  -${gain}S`, board ? 16 : 24, '#fce060'));
+                    if (!board) label(this, cx, y + 40, `OLD BEST  ${formatTime(prevBest)}`, 14, '#bcbcbc');
+                } else {
+                    label(this, cx, y, record ? 'FIRST CLEAR!' : `BEST  ${formatTime(prevBest!)}`, board ? 14 : 18);
+                }
             } else {
                 label(this, cx, board ? top : 240, d.reason, 18);
             }
