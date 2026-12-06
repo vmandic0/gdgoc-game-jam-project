@@ -1,7 +1,7 @@
 import { Scene } from 'phaser';
 import { CHARACTERS } from '../../shared/characters';
 import { MENU_W } from '../../shared/constants';
-import { LEVELS } from '../../shared/level';
+import { coursesFor } from '../../shared/level';
 import { formatTime, GameMode } from '../../shared/sim';
 import { LOCAL_KEYMAPS, SOLO_KEYMAP } from '../input/keymaps';
 import { LocalSession } from '../session/LocalSession';
@@ -28,30 +28,33 @@ export function makeLocalSession(mode: GameMode, levelId: string, seed: number) 
 
 /** Pick a course, then start. */
 export class CourseSelect extends Scene {
-    private levelIndex = 0;
+    /** last chosen course, per mode (the lists are ordered differently) */
+    private chosen: Partial<Record<GameMode, number>> = {};
 
     constructor() { super('CourseSelect'); }
 
     create(data: CourseSelectData) {
         const mode = data.mode;
+        const LEVELS = coursesFor(mode);
+        const index = () => this.chosen[mode] ?? 0;
         const cx = MENU_W / 2;
         backdrop(this, mode === 'single' ? 'SINGLEPLAYER' : 'LOCAL MULTIPLAYER');
         const info = label(this, cx, 470, '', 14, '#fce060');
         const refresh = () => {
-            const lvl = LEVELS[this.levelIndex];
+            const lvl = LEVELS[index()];
             const best = mode === 'single' && !lvl.random ? bestTime(lvl.id, 0) : null;
             info.setText(best !== null ? `BEST: ${formatTime(best)}` : '');
         };
 
         const items = [
             {
-                kind: 'choice' as const, label: 'COURSE', value: () => LEVELS[this.levelIndex].name.toUpperCase(),
-                hint: () => LEVELS[this.levelIndex].description,
-                change: (d: -1 | 1) => { this.levelIndex = (this.levelIndex + d + LEVELS.length) % LEVELS.length; refresh(); },
+                kind: 'choice' as const, label: 'COURSE', value: () => LEVELS[index()].name.toUpperCase(),
+                hint: () => LEVELS[index()].description,
+                change: (d: -1 | 1) => { this.chosen[mode] = (index() + d + LEVELS.length) % LEVELS.length; refresh(); },
             },
             {
                 kind: 'button' as const, label: 'START', action: () => {
-                    const levelId = LEVELS[this.levelIndex].id;
+                    const levelId = LEVELS[index()].id;
                     const again = (seed: number) => makeLocalSession(mode, levelId, seed);
                     this.scene.start('Game', { session: again(randomSeed()), again });
                 },

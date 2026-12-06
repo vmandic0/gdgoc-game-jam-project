@@ -77,7 +77,7 @@ const verticalPassage = [
 
 export const track1: DesignedLevelDef = {
     id: "track-1",
-    name: "Track 1",
+    name: "LEVEL 3",
     description: "A long fixed course with chimneys, tunnels and spike pits.",
     rows: [
         "................................................................................................################################################################################################################################################",

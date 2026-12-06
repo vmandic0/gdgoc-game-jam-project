@@ -123,8 +123,9 @@ Everything is in `src/shared/level/`. You never touch the game code to add level
   spikes out of the two pieces after spikes (low walls or flat ground there instead), and opens pieces to the sky in stretches
   (`OPEN_CHANCE`): above an open piece there is nothing but sky.
   Every hole has spikes on the bottom.
-- **Course list**: `catalog.ts` lists what the menus offer (random, then the designed levels:
-  LEVEL 1, LEVEL 2, Training Grounds). LEVEL 1 and 2 are outdoor flow courses (`openSky: true`).
+- **Course list**: `catalog.ts` lists what the menus offer. Single player: Training Grounds,
+  LEVEL 1, 2, 3, then Random. Multiplayer: Random first (`coursesFor`). LEVEL 1 and 2 are outdoor
+  flow courses (`openSky: true`).
 
 Run `npm run playtest` after editing: it validates prefabs and checks that every designed level
 and 50 random courses can be finished with the real physics.

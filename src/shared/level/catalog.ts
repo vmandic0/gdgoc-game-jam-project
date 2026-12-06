@@ -29,6 +29,15 @@ export const LEVELS: LevelEntry[] = [
     })),
 ];
 
+/**
+ * Course list order per mode. Single player starts with the hand-made levels (Training Grounds,
+ * LEVEL 1, 2, 3) and ends with Random; multiplayer starts with Random.
+ */
+export function coursesFor(mode: 'single' | 'local' | 'online'): LevelEntry[] {
+    if (mode !== 'single') return LEVELS;
+    return [...LEVELS.filter(l => !l.random), ...LEVELS.filter(l => l.random)];
+}
+
 export function levelEntry(id: string): LevelEntry {
     return LEVELS.find(l => l.id === id) ?? LEVELS[0];
 }
