@@ -4,6 +4,9 @@ A 1-4 player platformer race with momentum. Run, double jump, grab and kick off 
 build speed down slopes and carry it up the next one or straight up a wall, through caves and
 open-air stretches. Get a whole screen ahead of a rival and they're out.
 
+## Presentation
+[Void Dash pitch deck (Canva)](https://canva.link/4yutc3hw5qkpbc7)
+
 ## Movement
 
 - **Momentum:** speed above your normal top speed (from slopes, dashes) only bleeds off slowly
